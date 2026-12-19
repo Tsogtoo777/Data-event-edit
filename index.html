@@ -517,7 +517,7 @@ $('editor').addEventListener('submit',async e=>{e.preventDefault();if(!editing)r
   const approved=await confirmBoundaryChange(row,payload,next);
   if(!approved)return;
   if(!approved.join&&next&&Date.parse(row.end_time||0)!==Date.parse(end)){
-   if(!confirm('ID '+row.id+' төлөвийн дуусах цагийг дараагийн ID '+next.id+'-ийн эхлэл '+historicalInput(end).replace('T',' ')+' (UTC+8)-тай секундээр яг залгаж хадгалах уу?\nХөрш мөрүүдийг өөрчлөхгүй.'))return;
+   if(!await AppDialog.confirm('ID '+row.id+' төлөвийн дуусах цагийг дараагийн ID '+next.id+'-ийн эхлэл '+historicalInput(end).replace('T',' ')+' (UTC+8)-тай секундээр яг залгаж хадгалах уу?\nХөрш мөрүүдийг өөрчлөхгүй.'))return;
   }
   await saveContinuousEvent(row,payload,next,approved);
   // Synchronize the operator shown on the main Data Event equipment card only
@@ -546,7 +546,7 @@ $('editor').addEventListener('submit',async e=>{e.preventDefault();if(!editing)r
    if(drill&&holes!==null&&(!Number.isInteger(holes)||holes<0))throw new Error('Цооногийн тоо бүхэл, 0-ээс багагүй байх ёстой.');
    const date=$('pDate').value;
    if(!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error('Огноо буруу байна.');
-   if((date!==String(row.production_date||'')||hour!==Number(row.hour_slot))&&!confirm('Бүтээл ID '+row.id+'-ийн огноо/цаг өөрчлөгдөж байна. Блок/түвшний талбар дахь мэдээлэл тухайн шинэ цагтай тохирч байгааг баталгаажуулж үргэлжлүүлэх үү?'))return;
+   if((date!==String(row.production_date||'')||hour!==Number(row.hour_slot))&&!await AppDialog.confirm('Бүтээл ID '+row.id+'-ийн огноо/цаг өөрчлөгдөж байна. Блок/түвшний талбар дахь мэдээлэл тухайн шинэ цагтай тохирч байгааг баталгаажуулж үргэлжлүүлэх үү?'))return;
    const block=$('pBlock').value.trim(),level=$('pLevel').value.trim();
    // Preserve an existing historical block unchanged; validate new block values only.
    if(block!==String(row.block_code||'')&&block&&(!/^BL[0-9]+[A-ZА-ЯӨҮ0-9-]*$/i.test(block)||block.length>40))throw Error('Блок бөглөсөн бол BL42 хэлбэрээр оруулна уу.');
@@ -669,7 +669,7 @@ $('newEventPanel').addEventListener('submit',async e=>{
   let conflict=await getNewEventConflict(payload);
   if(conflict)throw Error('ID '+conflict.id+' бүртгэлтэй давхцаж байна. Хуучин мөрийг өөрчилсөнгүй.');
   const minutes=(Date.parse(payload.end_time)-Date.parse(payload.start_time))/60000;
-  if(!confirm(eqName(payload.equipment_id)+'\n'+payload.status+'\n'+historicalInput(payload.start_time).replace('T',' ')+' – '+historicalInput(payload.end_time).replace('T',' ')+' (UTC+8)\n'+minutes.toFixed(3)+' минут'+(newEventGap?' (хөрш цагтай секундээр яг залгана)':'')+'\nОператор: '+(payload.operator_name||'—')+'\nТайлбар: '+payload.comment+'\n\nШИНЭ бүртгэл нэмэх үү?'))return;
+  if(!await AppDialog.confirm(eqName(payload.equipment_id)+'\n'+payload.status+'\n'+historicalInput(payload.start_time).replace('T',' ')+' – '+historicalInput(payload.end_time).replace('T',' ')+' (UTC+8)\n'+minutes.toFixed(3)+' минут'+(newEventGap?' (хөрш цагтай секундээр яг залгана)':'')+'\nОператор: '+(payload.operator_name||'—')+'\nТайлбар: '+payload.comment+'\n\nШИНЭ бүртгэл нэмэх үү?'))return;
   // Recheck after the confirmation. Database constraints remain authoritative.
   await verifyGapAnchors(newEventGap);
   conflict=await getNewEventConflict(payload);if(conflict)throw Error('Шалгах хооронд ID '+conflict.id+' бүртгэл нэмэгдсэн байна. Хадгалсангүй.');
@@ -737,7 +737,7 @@ async function confirmBoundaryChange(row,payload,next){
   +'\n\nСонгосон ID '+row.id+'\nЭхлэх: '+fmtDate(row.start_time)+' → '+fmtDate(payload.start_time)
   +'\nДуусах: '+(payload.end_time?fmtDate(payload.end_time):'нээлттэй')
   +'\n\nХоёр бүртгэлийг завсаргүй залгаж хамт хадгалах уу?';
- if(!confirm(message))return null;
+ if(!await AppDialog.confirm(message,{title:'Цагийн зааг өөрчлөх',confirmText:'Хоёр төлөвийг залгах',tone:'warning'}))return null;
  return {join:true,previous};
 }
 async function saveContinuousEvent(row,payload,next,approval){
@@ -991,8 +991,8 @@ panel.addEventListener('submit',async e=>{
  try{const event=validateNewEvent({equipment_id:$('nEquipment').value,status:$('nStatus').value,start:$('nStart').value,end:$('nEnd').value,operator:$('nOperator').value,comment:$('nComment').value,smu:$('nSmu').value,km:$('nKm').value});await verifyGapAnchors(newEventGap);await preview('insert',{event,reason:event.comment});}
  catch(err){showError('newEventError',err.message||'Шалгалт амжилтгүй.');}finally{button.disabled=false;}
 },true);
-document.addEventListener('click',async e=>{const button=e.target.closest('[data-cancel-e2]');if(!button)return;e.preventDefault();if(busy||active)return;const reason=prompt('Энэ төлөвийг цуцалж, хугацааг өмнөх төлөвт нэгтгэнэ.\nЦуцлах шалтгаанаа бичнэ үү:');if(!reason?.trim())return;button.disabled=true;try{await preview('cancel',{id:button.dataset.cancelE2,reason:reason.trim()});}catch(err){tell(err.message||'Цуцлах шалгалт амжилтгүй.',true);}finally{button.disabled=false;}});
-function close(){if(busy)return;if(active?.uncertain&&!confirm('Хадгалалтын хариу тодорхойгүй байна. Дахин нэмэхээс өмнө бүртгэл, өөрчлөлтийн түүхийг шалгана уу. Цонхыг хаах уу?'))return;active=null;dialog.close();}
+document.addEventListener('click',async e=>{const button=e.target.closest('[data-cancel-e2]');if(!button)return;e.preventDefault();if(busy||active)return;const reason=await AppDialog.prompt('Энэ төлөвийг цуцалж, хугацааг өмнөх төлөвт нэгтгэнэ.\nЦуцлах шалтгаанаа бичнэ үү:',{title:'Төлөв цуцлах',fieldLabel:'Цуцлах шалтгаан',placeholder:'Цуцлах болсон шалтгаанаа дэлгэрэнгүй бичнэ үү…',required:true,confirmText:'Цуцлах төлөв'});if(!reason?.trim())return;button.disabled=true;try{await preview('cancel',{id:button.dataset.cancelE2,reason:reason.trim()});}catch(err){tell(err.message||'Цуцлах шалгалт амжилтгүй.',true);}finally{button.disabled=false;}});
+async function close(){if(busy)return;if(active?.uncertain&&!await AppDialog.confirm('Хадгалалтын хариу тодорхойгүй байна. Дахин нэмэхээс өмнө бүртгэл, өөрчлөлтийн түүхийг шалгана уу. Цонхыг хаах уу?'))return;active=null;dialog.close();}
 $('e2Close').onclick=close;dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
 $('e2Save').onclick=async function(){
  if(busy||!active)return;busy=true;this.disabled=true;$('e2Close').disabled=true;hideError('e2Error');
@@ -1191,6 +1191,44 @@ window.addEventListener('focus',tick);
 window.addEventListener('online',tick);
 document.getElementById('logoutBtn')?.addEventListener('click',()=>syncHealth.reset());
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void tick();});
+})();
+</script>
+
+<script id="data-event-action-dialog">
+(function(){'use strict';if(window.AppDialog)return;let active=null;
+function finish(value){if(!active)return;const a=active;active=null;a.overlay.remove();document.body.classList.remove('app-dialog-active');a.resolve(value);}
+function show(kind,message,options){options=options||{};return new Promise(resolve=>{
+ if(active)finish(null);
+ const overlay=document.createElement('div');overlay.className='app-dialog-overlay is-open';
+ const panel=document.createElement('section');panel.className='app-dialog-panel';panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-labelledby','appDialogTitle');
+ panel.innerHTML='<div class="app-dialog-mark"><span></span></div><div class="app-dialog-kicker">DATA EVENT EDIT · БАТАЛГААЖУУЛАЛТ</div><h2 id="appDialogTitle"></h2><div class="app-dialog-message"></div><div class="app-dialog-field" hidden><label></label><textarea rows="3"></textarea><small class="app-dialog-error" aria-live="polite"></small></div><div class="app-dialog-actions"><button type="button" class="app-dialog-cancel"></button><button type="button" class="app-dialog-primary"></button></div>';
+ overlay.append(panel);document.body.append(overlay);document.body.classList.add('app-dialog-active');
+ panel.querySelector('h2').textContent=options.title||(kind==='prompt'?'Шалтгаан оруулах':kind==='alert'?'Мэдэгдэл':'Үйлдлийг баталгаажуулах');
+ panel.querySelector('.app-dialog-message').textContent=String(message??'');
+ const field=panel.querySelector('.app-dialog-field'),input=field.querySelector('textarea');
+ if(kind==='prompt'){field.hidden=false;field.querySelector('label').textContent=options.fieldLabel||'Шалтгаан';input.value=options.defaultValue||'';input.placeholder=options.placeholder||'Шалтгаанаа бичнэ үү…';input.maxLength=options.maxLength||1000;input.rows=options.rows||3;}
+ const cancel=panel.querySelector('.app-dialog-cancel'),primary=panel.querySelector('.app-dialog-primary');
+ cancel.textContent='Болих';cancel.hidden=kind==='alert';primary.textContent=options.confirmText||(kind==='prompt'?'Үргэлжлүүлэх':kind==='alert'?'Ойлголоо':'Баталгаажуулах');
+ if(options.danger)primary.classList.add('is-danger');if(options.tone==='warning')panel.classList.add('is-warning');
+ cancel.onclick=()=>finish(kind==='prompt'?null:false);
+ primary.onclick=()=>{if(kind==='prompt'){const v=input.value.trim();if(options.required&&!v){field.querySelector('.app-dialog-error').textContent='Энэ талбарыг бөглөнө үү.';input.focus();return;}finish(v);}else finish(kind==='confirm');};
+ overlay.onclick=ev=>{if(ev.target===overlay&&kind!=='alert')finish(kind==='prompt'?null:false);};
+ panel.onkeydown=ev=>{if(ev.key==='Escape'&&kind!=='alert'){ev.preventDefault();finish(kind==='prompt'?null:false);}if(ev.key==='Enter'&&kind==='prompt'&&!ev.shiftKey){ev.preventDefault();primary.click();}};
+ active={overlay,resolve};requestAnimationFrame(()=>kind==='prompt'?input.focus():primary.focus());
+});}
+window.AppDialog={confirm:(m,o)=>show('confirm',m,o),prompt:(m,o)=>show('prompt',m,o),alert:(m,o)=>show('alert',m,o)};
+const css=document.createElement('style');css.textContent=`
+.app-dialog-overlay{position:fixed;inset:0;z-index:1400;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(3,8,15,.72);backdrop-filter:blur(7px)}.app-dialog-overlay.is-open{display:flex;animation:appDialogFade .14s ease-out}
+.app-dialog-panel{width:min(520px,100%);max-height:min(82vh,760px);overflow:auto;padding:24px;border:1px solid #465365;border-radius:18px;background:linear-gradient(155deg,#27313f,#1a202a 72%);color:#edf2f7;box-shadow:0 24px 90px #0009;animation:appDialogRise .16s ease-out}
+.app-dialog-mark{width:38px;height:38px;border-radius:12px;background:rgba(255,132,46,.14);border:1px solid rgba(255,132,46,.38);display:grid;place-items:center;margin-bottom:14px}.app-dialog-mark span{width:9px;height:9px;border-radius:50%;background:#5d9cff;box-shadow:0 0 14px #ff913e}
+.app-dialog-kicker{font-size:10px;font-weight:800;letter-spacing:1.4px;color:#a9c9ff}.app-dialog-panel h2{font-size:20px;line-height:1.35;margin:6px 0 12px;color:#f4f7fb}.app-dialog-message{font-size:13px;line-height:1.75;color:#cbd5e1;white-space:pre-wrap;overflow-wrap:anywhere}
+.app-dialog-field{margin-top:18px}.app-dialog-field[hidden]{display:none}.app-dialog-field label{display:block;color:#dbe3ed;font-size:12px;font-weight:700;margin-bottom:7px}
+.app-dialog-field textarea{width:100%;box-sizing:border-box;resize:vertical;min-height:82px;background:#111923;color:#f2f5f9;border:1px solid #526176;border-radius:10px;padding:11px;font:inherit;outline:none}.app-dialog-field textarea:focus{border-color:#ff913e;box-shadow:0 0 0 3px rgba(255,145,62,.14)}.app-dialog-error{display:block;min-height:16px;margin-top:4px;color:#ffb0a9;font-size:11px}
+.app-dialog-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:20px;padding-top:15px;border-top:1px solid #394555}.app-dialog-actions button{min-width:104px;padding:10px 15px;border-radius:10px;font-weight:750}.app-dialog-cancel{background:#2a3442;border:1px solid #526176;color:#dbe4ee}.app-dialog-primary{background:#4e91f5;border:1px solid #ff8b3d;color:#171b22}.app-dialog-primary.is-danger{background:#b94343;border-color:#d26363;color:white}
+.app-dialog-panel.is-warning .app-dialog-mark{background:rgba(245,178,72,.13);border-color:rgba(245,178,72,.45)}.app-dialog-panel.is-warning .app-dialog-mark span{background:#f2b34e;box-shadow:0 0 14px #f2b34e}body.app-dialog-active{overflow:hidden}
+@keyframes appDialogFade{from{opacity:0}to{opacity:1}}@keyframes appDialogRise{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:560px){.app-dialog-overlay{align-items:flex-end;padding:10px}.app-dialog-panel{padding:20px 17px calc(18px + env(safe-area-inset-bottom));border-radius:18px 18px 12px 12px;max-height:88vh}.app-dialog-actions button{flex:1;min-width:0}}@media(prefers-reduced-motion:reduce){.app-dialog-overlay,.app-dialog-panel{animation:none}}`;
+document.head.append(css);
 })();
 </script>
 </body>
