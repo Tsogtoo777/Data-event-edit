@@ -597,8 +597,7 @@ function validateNewEvent(input,now=Date.now()){
  if(end_time&&Date.parse(end_time)>now)throw Error('Дуусах цаг ирээдүйд байж болохгүй.');
  const operator_name=String(input.operator||'').trim();
  const comment=String(input.comment||'').trim();
- if(!comment)throw Error('Нэмж буй шалтгаан, тайлбарыг бичнэ үү.');
- const payload={equipment_id:equipment.find(x=>String(x.id)===String(input.equipment_id)).id,status:input.status,start_time,end_time,operator_name:operator_name||null,comment};
+ const payload={equipment_id:equipment.find(x=>String(x.id)===String(input.equipment_id)).id,status:input.status,start_time,end_time,operator_name:operator_name||null,comment:comment||null};
  for(const key of ['smu','km']){
   const value=String(input[key]??'').trim();payload[key]=value===''?null:Number(value);
   if(payload[key]!==null&&(!Number.isFinite(payload[key])||payload[key]<0))throw Error(key.toUpperCase()+' утга буруу байна.');
@@ -621,7 +620,7 @@ function showNewEvent(defaults={}){
  <label>Дуусах цаг (UTC+8) · заавал биш<input id="nEnd" type="datetime-local" step="60" ${newEventGap?"readonly":""} value="${esc(historicalInput(defaults.end))}"><span class="subtle">Хоосон бол дараагийн төлөвийн эхлэлээр дуусна. Дараагийн төлөвгүй бол нээлттэй үлдэнэ.</span></label>
  <label>Оператор (заавал биш)${editOperatorField('nOperator',id,defaults.operator||'')}<span id="nOperatorHint" class="subtle"></span></label>
  <label>SMU<input id="nSmu" type="number" min="0" step="any"></label><label>KM<input id="nKm" type="number" min="0" step="any"></label></div>
- <label>Нэмж буй шалтгаан / тайлбар<textarea id="nComment" required></textarea></label><div id="newEventError" class="error hidden"></div>
+ <div id="newEventError" class="error hidden"></div>
  <div class="actions"><button id="saveNewEvent" class="primary" type="submit">Шалгаж нэмэх</button><button type="button" id="cancelNewEvent">Болих</button></div></form>`;
  $('newEventPanel').classList.remove('hidden');$('newEventPanel').scrollIntoView({behavior:'smooth',block:'start'});refreshNewOperator();
 }
@@ -977,7 +976,7 @@ async function preview(operation,input){
  busy=true;
  try{const data=await rpc('preview',operation,input);active={operation,input,plan:data.plan,request:crypto.randomUUID(),uncertain:false};
   $('e2Title').textContent=operation==='cancel'?'Төлөв цуцлах — урьдчилсан шалгалт':'Төлөв нэмэх — урьдчилсан шалгалт';
-  $('e2Equipment').textContent=data.plan.equipment_name+' · UTC+8 · Шалтгаан: '+input.reason;
+  $('e2Equipment').textContent=data.plan.equipment_name+' · UTC+8';
   $('e2Summary').textContent='DATA-ийн одоогийн төлөв: '+(data.plan.summary_before||'Нээлттэй төлөвгүй')+' → '+(data.plan.summary_after||'Нээлттэй төлөвгүй');
   $('e2Rows').innerHTML='<table><thead><tr><th>Үйлдэл / ID</th><th>Өмнө</th><th>Дараа</th></tr></thead><tbody>'+data.plan.changes.map(c=>'<tr><td>'+esc(verbs[c.kind]||c.kind)+'<br>'+esc(c.before?.id?'ID '+c.before.id:'Шинэ ID')+'</td><td>'+detail(c.before)+'</td><td>'+detail(c.after)+'</td></tr>').join('')+'</tbody></table>';
   hideError('e2Error');$('e2Message').textContent=(operation==='insert'&&data.plan.auto_end?(data.plan.next_boundary?'Дуусах цагийг дараагийн ID '+data.plan.next_boundary.id+' төлөвийн эхлэлээр автоматаар залгана. ':'Дараагийн төлөв алга. Шинэ төлөв нээлттэй үргэлжилнэ. '):'')+'Хадгалах хүртэл бүртгэл өөрчлөгдөхгүй.';$('e2Save').disabled=false;$('e2Save').textContent='Баталгаажуулж хадгалах';dialog.showModal();
@@ -988,10 +987,10 @@ panel.addEventListener('submit',async e=>{
  if(e.target.id!=='newEventForm')return;e.preventDefault();e.stopImmediatePropagation();
  if(busy||active)return;
  const button=$('saveNewEvent');button.disabled=true;hideError('newEventError');
- try{const event=validateNewEvent({equipment_id:$('nEquipment').value,status:$('nStatus').value,start:$('nStart').value,end:$('nEnd').value,operator:$('nOperator').value,comment:$('nComment').value,smu:$('nSmu').value,km:$('nKm').value});await verifyGapAnchors(newEventGap);await preview('insert',{event,reason:event.comment});}
+ try{const event=validateNewEvent({equipment_id:$('nEquipment').value,status:$('nStatus').value,start:$('nStart').value,end:$('nEnd').value,operator:$('nOperator').value,comment:'',smu:$('nSmu').value,km:$('nKm').value});await verifyGapAnchors(newEventGap);await preview('insert',{event,reason:''});}
  catch(err){showError('newEventError',err.message||'Шалгалт амжилтгүй.');}finally{button.disabled=false;}
 },true);
-document.addEventListener('click',async e=>{const button=e.target.closest('[data-cancel-e2]');if(!button)return;e.preventDefault();if(busy||active)return;const reason=await AppDialog.prompt('Энэ төлөвийг цуцалж, хугацааг өмнөх төлөвт нэгтгэнэ.\nЦуцлах шалтгаанаа бичнэ үү:',{title:'Төлөв цуцлах',fieldLabel:'Цуцлах шалтгаан',placeholder:'Цуцлах болсон шалтгаанаа дэлгэрэнгүй бичнэ үү…',required:true,confirmText:'Цуцлах төлөв'});if(!reason?.trim())return;button.disabled=true;try{await preview('cancel',{id:button.dataset.cancelE2,reason:reason.trim()});}catch(err){tell(err.message||'Цуцлах шалгалт амжилтгүй.',true);}finally{button.disabled=false;}});
+document.addEventListener('click',async e=>{const button=e.target.closest('[data-cancel-e2]');if(!button)return;e.preventDefault();if(busy||active)return;button.disabled=true;try{await preview('cancel',{id:button.dataset.cancelE2,reason:''});}catch(err){tell(err.message||'Цуцлах шалгалт амжилтгүй.',true);}finally{button.disabled=false;}});
 async function close(){if(busy)return;if(active?.uncertain&&!await AppDialog.confirm('Хадгалалтын хариу тодорхойгүй байна. Дахин нэмэхээс өмнө бүртгэл, өөрчлөлтийн түүхийг шалгана уу. Цонхыг хаах уу?'))return;active=null;dialog.close();}
 $('e2Close').onclick=close;dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
 $('e2Save').onclick=async function(){
