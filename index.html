@@ -323,8 +323,16 @@ function loadEventWindow(force=false){
   const valid=()=>eventWindow===request&&currentUser===user;
   try{
    const [lo,hi]=DesktopEditCore.bounds(scope.day,scope.shift);
-   const rows=await fetchShiftEvents(sb,lo,hi,valid);
+   const [rows,locationResult]=await Promise.all([
+    fetchShiftEvents(sb,lo,hi,valid),
+    sb.from('equipment_block_assignments').select('id,equipment_id,block_code,level_name,started_at,ended_at,location_id')
+     .lt('started_at',new Date(hi).toISOString())
+     .or('ended_at.is.null,ended_at.gt.'+new Date(lo).toISOString())
+     .order('started_at',{ascending:true}).limit(5000)
+   ]);
    if(!valid())return false;
+   if(locationResult.error){eventLocationAssignments=[];locationAssignmentLoadError=locationResult.error.message||String(locationResult.error);}
+   else{eventLocationAssignments=locationResult.data||[];locationAssignmentLoadError=null;}
    events=rows;request.state='ready';
    if(currentTab==='events')renderResults();
    return true;
@@ -335,7 +343,7 @@ function loadEventWindow(force=false){
  })();
  return request.promise;
 }
-let currentUser = null, currentTab = "events", equipment = [], statusNames = [], events = [], production = [], editing = null, toastTimer = null, workLocations = [], workLocationReadError = null, locationPreviewTokens = {edit:0,new:0};
+let currentUser = null, currentTab = "events", equipment = [], statusNames = [], events = [], production = [], editing = null, toastTimer = null, workLocations = [], workLocationReadError = null, locationPreviewTokens = {edit:0,new:0}, eventLocationAssignments = [], locationAssignmentLoadError = null;
 const $ = id => document.getElementById(id);
 function esc(v){return String(v ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function tell(msg, isError=false){const el=$("toast");el.textContent=msg;el.classList.toggle("err",isError);el.style.display="block";clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.style.display="none",4200);}
@@ -945,17 +953,81 @@ filteredRows=function(){return currentTab==='events'?C.filter(events,options(),D
 const cleanStatus=s=>String(s||'Төлөвгүй').split('|')[0].trim();
 function statusPill(status){const i=DataStatusCatalog.index(status === "IT Хүлээлт | ЭЦС" ? "IT Сүлжээний асуудал" : status);return '<span class="status-pill status-tone-'+i+'" title="'+esc(status||'Төлөвгүй')+'">'+esc(cleanStatus(status))+'</span>';}
 const mobileExpandedIds=new Set();
+function locationAt(equipmentId,instant){
+ const at=Date.parse(instant);
+ if(!Number.isFinite(at))return null;
+ return eventLocationAssignments.find(x=>String(x.equipment_id)===String(equipmentId)&&Date.parse(x.started_at)<=at&&(!x.ended_at||at<Date.parse(x.ended_at)))||null;
+}
+function locationText(row){
+ if(row.__viewKind==='production'){
+  const location=workLocations.find(x=>String(x.id)===String(row.location_id));
+  const blockLevel=[row.block_code,row.level_name].filter(Boolean).join(' / ');
+  const name=row.location_label||location?.location_name||'';
+  return [blockLevel,name].filter(Boolean).join(' · ')||'Байршил бүртгэлгүй';
+ }
+ const assignment=locationAt(row.equipment_id,row.start_time);
+ if(!assignment)return 'Тухайн цагийн байршил бүртгэлгүй';
+ const location=workLocations.find(x=>String(x.id)===String(assignment.location_id));
+ return [[assignment.block_code,assignment.level_name].filter(Boolean).join(' / '),location?.location_name].filter(Boolean).join(' · ')||'Байршлын мэдээлэл дутуу';
+}
+function productionBucket(row){
+ if(/^\d{4}-\d{2}-\d{2}$/.test(String(row.production_date||''))&&Number.isInteger(Number(row.hour_slot))&&Number(row.hour_slot)>=0&&Number(row.hour_slot)<=23){
+  return Date.parse(row.production_date+'T'+String(Number(row.hour_slot)).padStart(2,'0')+':00:00+08:00');
+ }
+ const start=Date.parse(row.start_time||'');
+ return Number.isFinite(start)?start:null;
+}
+function productionRowsForWindow(window,filters){
+ const q=String(filters.query||'').trim().toLocaleLowerCase(),eq=String(filters.equipment||'');
+ return production.filter(row=>{
+  const start=productionBucket(row);if(start===null)return false;
+  if(start>=window[1]||start+3600000<=window[0])return false;
+  if(eq&&String(row.equipment_id)!==eq)return false;
+  if(!q)return true;
+  const parts=[eqName(row.equipment_id),row.operator_name,row.dump_operator_name,row.production_type,row.measure_type,row.amount,row.material_type,row.block_code,row.level_name,row.comment,row.id,row.dump_equipment_id==null?'':eqName(row.dump_equipment_id)];
+  return parts.some(value=>String(value??'').toLocaleLowerCase().includes(q));
+ }).map(row=>({...row,__viewKind:'production',__viewStart:productionBucket(row)}));
+}
+function displayMetric(row){
+ if(row.__viewKind==='production')return {value:row.amount??'—',code:row.measure_type||'—'};
+ const values=[],codes=[];
+ if(row.smu!==null&&row.smu!==undefined){values.push('SMU '+row.smu);codes.push('Мотоцаг');}
+ if(row.km!==null&&row.km!==undefined){values.push('KM '+row.km);codes.push('KM');}
+ return {value:values.join(' · ')||'—',code:codes.join(' / ')||'—'};
+}
 function rowHTML(row,flags){
- const id=esc(row.id),gap=(flags||[]).find(f=>f.kind==='gap'),mins=C.duration(row,renderWindow,renderNow),validId=row.id!==null&&row.id!==undefined;
- const expanded=mobileExpandedIds.has(String(row.id));
- const actions='<div class="actions"><button type="button" data-edit="event" data-id="'+id+'" '+(!validId?'disabled':'')+'>Засах</button><button type="button" class="mobile-expand-button" data-mobile-expand aria-expanded="'+(expanded?'true':'false')+'">'+(expanded?'Хураах':'Дэлгэрэнгүй')+'</button>'+(gap&&gap.previous!=null?'<button type="button" data-add-gap="'+esc(gap.previous)+'">Завсар нөхөх</button>':'')+(validId?'<button type="button" data-audit-row="'+id+'" data-audit-table="equipment_events">Түүх</button>':'')+'</div>';
- return '<tr data-event-row="'+id+'" tabindex="'+(validId?'0':'-1')+'" class="'+(String(selectedId)===String(row.id)?'desktop-selected':'')+(expanded?' mobile-expanded':'')+'" aria-label="'+esc(eqName(row.equipment_id)+' · '+cleanStatus(row.status)+' · '+C.stamp(row.start_time)+' · Засах')+'"><td class="number">'+(validId?id:'—')+'</td><td class="time">'+C.stamp(row.start_time)+'</td><td class="time">'+(row.end_time?C.stamp(row.end_time):'Нээлттэй')+'</td><td class="number" title="Сонгосон хугацаанд ногдох минут">'+(mins===null?'—':mins.toFixed(2))+'</td><td>'+statusPill(row.status)+'</td><td class="operator" title="'+esc(row.operator_name||'')+'">'+esc(row.operator_name||'—')+'</td><td class="number">'+esc(row.smu??'—')+'</td><td class="number">'+esc(row.km??'—')+'</td><td class="comment" title="'+esc(row.comment||'')+'">'+esc(row.comment||'—')+'</td><td>'+(flags||[]).map(f=>'<span class="row-flag '+f.kind+'">'+esc(f.text)+'</span>').join('')+'</td><td>'+actions+'</td></tr>';
+ const isProduction=row.__viewKind==='production';
+ const rawId=String(row.id??''),rowId=esc(rawId),kind=isProduction?'production':'event';
+ const moment=isProduction?row.__viewStart:Date.parse(row.start_time);
+ const time=isProduction?C.stamp(moment)+' – '+C.stamp(moment+3600000):C.stamp(row.start_time)+' – '+(row.end_time?C.stamp(row.end_time):'Нээлттэй');
+ const operator=row.operator_name||'—',equipmentName=eqName(row.equipment_id);
+ const status=isProduction?(row.production_type||'Бүтээлийн хэмжилт'):cleanStatus(row.status);
+ const metric=displayMetric(row),material=isProduction?(row.material_type||'—'):'—';
+ const eventType=isProduction?(row.production_type||(isDrillProduction(row)?'Өрмийн бүтээл':'Рейсийн бүтээл')):'Төлөвийн бүртгэл';
+ const extra=isProduction&&row.dump_equipment_id!=null
+  ?'<small class="register-sub">Ачих техник: '+esc(eqName(row.dump_equipment_id))+'</small>'
+  :(!isProduction&&row.comment?'<small class="register-sub" title="'+esc(row.comment)+'">'+esc(row.comment)+'</small>':'');
+ const warning=(flags||[]).map(f=>'<span class="row-flag '+esc(f.kind)+'">'+esc(f.text)+'</span>').join('');
+ const actions='<div class="actions"><button type="button" data-edit="'+kind+'" data-id="'+rowId+'">Засах</button>'+
+  '<button type="button" data-audit-row="'+rowId+'" data-audit-table="'+(isProduction?'production_logs':'equipment_events')+'">Түүх</button>'+
+  (!isProduction&&row.end_time?'<button type="button" data-add-gap="'+rowId+'">Завсар нөхөх</button>':'')+'</div>';
+ const attributes=isProduction?'data-production-row="'+rowId+'"':'data-event-row="'+rowId+'"';
+ return '<tr '+attributes+' tabindex="0" class="'+(!isProduction&&String(selectedId)===rawId?'desktop-selected':'')+'" aria-label="'+esc(equipmentName+' · '+status+' · '+time+' · Засах')+'">'+
+  '<td class="number">'+rowId+'</td><td class="time">'+esc(time)+'</td><td class="operator" title="'+esc(operator)+'">'+esc(operator)+'</td>'+
+  '<td class="register-equipment">'+esc(equipmentName)+extra+'</td><td>'+(isProduction?'<span class="register-production-status">'+esc(status)+'</span>':statusPill(row.status))+'</td>'+
+  '<td class="register-location">'+esc(locationText(row))+'</td><td class="number">'+esc(metric.value)+'</td><td>'+esc(metric.code)+'</td>'+
+  '<td>'+esc(material)+'</td><td>'+esc(eventType)+(warning?'<div class="register-warnings">'+warning+'</div>':'')+'</td>'+
+  '<td>—</td><td>'+actions+'</td></tr>';
 }
 let analysis=new Map();
 function fillGroup(details,more=false){
  const key=details.dataset.equipmentGroup,rows=groupRows.get(key)||[],body=details.querySelector('[data-group-content]');if(!body)return;
  let count=loadedCounts.get(key)||100;if(more)count+=100;count=Math.min(count,rows.length);loadedCounts.set(key,count);
- body.innerHTML='<div class="desktop-table-wrap"><table class="event-table"><thead><tr><th>ID</th><th>Эхэлсэн · UTC+8</th><th>Дууссан · UTC+8</th><th>Минут</th><th>Төлөв</th><th>Оператор</th><th>Моточаг</th><th>Км</th><th>Тайлбар</th><th>Цагийн шалгалт</th><th>Үйлдэл</th></tr></thead><tbody>'+rows.slice(0,count).map(row=>rowHTML(row,analysis.get(String(row.id)))).join('')+'</tbody></table></div>'+(count<rows.length?'<div class="group-more"><button type="button" data-group-more="'+esc(key)+'">Дараах 100 мөр · '+count+' / '+rows.length+'</button></div>':'');
+ body.innerHTML='<div class="desktop-table-wrap register-table-wrap"><table class="event-table register-table"><thead><tr>'+
+ '<th>Row</th><th>Event Time · UTC+8</th><th>Primary Operator</th><th>Primary Equipment</th><th>Primary Status</th>'+
+ '<th>Assigned Location</th><th>Measure Value</th><th>Measure Code</th><th>Movement Material</th><th>Event Type</th><th>Assigned Material</th><th>Үйлдэл</th>'+
+ '</tr></thead><tbody>'+rows.slice(0,count).map(row=>rowHTML(row,analysis.get(String(row.id)))).join('')+'</tbody></table></div>'+
+ (count<rows.length?'<div class="group-more"><button type="button" data-group-more="'+esc(key)+'">Дараах 100 мөр · '+count+' / '+rows.length+'</button></div>':'');
 }
 renderResults=function(){
  const eventsTab=currentTab==='events';dateLabel.firstChild.textContent=eventsTab?'Ээлжийн огноо':'Огноо';shiftLabel.classList.toggle('hidden',!eventsTab);shiftLabel.style.display=eventsTab?'block':'none';
@@ -968,19 +1040,34 @@ renderResults=function(){
    :'<p class="subtle" role="status">Сонгосон ээлжийн бүртгэл татаж байна…</p>';
   return;
  }
- renderNow=Date.now();let rows;try{renderWindow=C.bounds(options().day,options().shift);rows=filteredRows();}catch(error){$('results').innerHTML='<p class="error">'+esc(error.message)+'</p>';return;}
- groupRows.clear();for(const row of rows){const key=String(row.equipment_id);if(!groupRows.has(key))groupRows.set(key,[]);groupRows.get(key).push(row);}
- for(const list of groupRows.values())list.sort((a,b)=>Date.parse(a.start_time)-Date.parse(b.start_time)||String(a.id).localeCompare(String(b.id),undefined,{numeric:true}));
+ renderNow=Date.now();let window,filteredEvents;
+ try{window=C.bounds(options().day,options().shift);renderWindow=window;filteredEvents=filteredRows();}
+ catch(error){$('results').innerHTML='<p class="error">'+esc(error.message)+'</p>';return;}
+ const filters=options(),productionRows=productionRowsForWindow(window,filters);
+ const rows=[...filteredEvents.map(row=>({...row,__viewKind:'event',__viewStart:Date.parse(row.start_time)})),...productionRows]
+  .sort((a,b)=>(a.__viewStart-b.__viewStart)||(a.__viewKind==='event'?-1:1)||String(a.id).localeCompare(String(b.id),undefined,{numeric:true}));
+ groupRows.clear();
+ for(const row of rows){const key=String(row.equipment_id);if(!groupRows.has(key))groupRows.set(key,[]);groupRows.get(key).push(row);}
+ for(const list of groupRows.values())list.sort((a,b)=>(a.__viewStart-b.__viewStart)||(a.__viewKind==='event'?-1:1)||String(a.id).localeCompare(String(b.id),undefined,{numeric:true}));
  analysis=C.analyse(events,renderWindow,renderNow);
- let html='<div class="desktop-top"><h2>Төлөвийн бүртгэл</h2><div class="desktop-tools"><small>'+groupRows.size+' техник · '+rows.length+' мөр</small><button type="button" data-groups-open>Бүгдийг дэлгэх</button><button type="button" data-groups-close>Бүгдийг хураах</button></div></div><p class="desktop-scope">Мөр дээр дарж засна. Минут нь сонгосон ээлжид ногдох хугацаа. Завсар, давхардлыг сонгосон ээлжийн бүртгэлүүдийн хооронд шалгав.'+'</p>';
- if(!rows.length)html+='<div class="panel subtle">Тохирох бүртгэл олдсонгүй. Огноо, техник, хайлтаа шалгана уу.</div>';
+ let html='<div class="desktop-top"><h2>Техникийн үйл явдлын бүртгэл</h2><div class="desktop-tools"><small>'+groupRows.size+' техник · '+rows.length+' мөр · '+filteredEvents.length+' төлөв · '+productionRows.length+' бүтээл</small>'+
+ '<button type="button" data-groups-open>Бүгдийг дэлгэх</button><button type="button" data-groups-close>Бүгдийг хураах</button></div></div>'+
+ '<p class="desktop-scope">Төлөв болон бүтээлийн бүртгэлийг нэг цагийн дараалалд харуулна. Бүтээлийн хэмжилт нь тусдаа эх үүсвэрийн мөр; цагийн завсар, давхардлын шалгалт зөвхөн төлөвийн мөрүүдэд үйлчилнэ.'+
+ (locationAssignmentLoadError?' <span class="register-warning-text">Байршлын түүх ачаалсангүй: '+esc(locationAssignmentLoadError)+'</span>':'')+'</p>';
+ if(!rows.length)html+='<div class="panel subtle">Тохирох бүртгэл олдсонгүй. Огноо, ээлж, техник, хайлтаа шалгана уу.</div>';
  const groups=[...groupRows].sort((a,b)=>eqName(a[1][0].equipment_id).localeCompare(eqName(b[1][0].equipment_id),'mn',{numeric:true}));
- for(const [key,list] of groups){const flags=list.flatMap(row=>analysis.get(String(row.id))||[]),gaps=flags.filter(f=>f.kind==='gap').length,overlaps=flags.filter(f=>f.kind==='overlap'||f.kind==='invalid').length;
-  const open=openGroups.has(key)||String($('filterEquipment').value)===key||list.some(row=>editing?.type==='event'&&String(editing.row.id)===String(row.id));
-  html+='<details class="equipment-group" data-equipment-group="'+esc(key)+'" '+(open?'open':'')+'><summary><strong>'+esc(eqName(list[0].equipment_id))+'</strong><span class="group-count">'+list.length+' мөр</span>'+(gaps?'<span class="group-warning">'+gaps+' завсар</span>':'')+(overlaps?'<span class="group-alert">'+overlaps+' цагийн зөрүү</span>':'')+'<button type="button" data-group-add="'+esc(key)+'">＋ Төлөв нэмэх</button></summary><div data-group-content></div></details>';
+ for(const [key,list] of groups){
+  const eventRows=list.filter(row=>row.__viewKind==='event'),flags=eventRows.flatMap(row=>analysis.get(String(row.id))||[]);
+  const gaps=flags.filter(f=>f.kind==='gap').length,overlaps=flags.filter(f=>f.kind==='overlap'||f.kind==='invalid').length;
+  const productionCount=list.filter(row=>row.__viewKind==='production').length;
+  const open=openGroups.has(key)||String($('filterEquipment').value)===key||list.some(row=>editing?.type===(row.__viewKind==='event'?'event':'production')&&String(editing.row.id)===String(row.id));
+  html+='<details class="equipment-group" data-equipment-group="'+esc(key)+'" '+(open?'open':'')+'><summary><strong>'+esc(eqName(list[0].equipment_id))+'</strong><span class="group-count">'+list.length+' мөр · '+eventRows.length+' төлөв · '+productionCount+' бүтээл</span>'+
+   (gaps?'<span class="group-warning">'+gaps+' завсар</span>':'')+(overlaps?'<span class="group-alert">'+overlaps+' цагийн зөрүү</span>':'')+
+   '<button type="button" data-group-add="'+esc(key)+'">＋ Төлөв нэмэх</button></summary><div data-group-content></div></details>';
  }
  $('results').innerHTML=html;for(const details of $('results').querySelectorAll('.equipment-group[open]'))fillGroup(details);
 };
+
 $('results').addEventListener('toggle',event=>{const details=event.target;if(!details.matches?.('.equipment-group'))return;const key=details.dataset.equipmentGroup;if(details.open){openGroups.add(key);fillGroup(details);}else openGroups.delete(key);},true);
 function selectRow(id){selectedId=id;for(const row of $('results').querySelectorAll('[data-event-row]'))row.classList.toggle('desktop-selected',row.dataset.eventRow===String(id));}
 $('results').addEventListener('click',event=>{
@@ -1000,9 +1087,12 @@ $('results').addEventListener('click',event=>{
  const add=event.target.closest('[data-group-add]');if(add){event.preventDefault();showNewEvent({equipment_id:add.dataset.groupAdd});return;}
  if(event.target.closest('[data-groups-open],[data-groups-close]')){const open=!!event.target.closest('[data-groups-open]');for(const d of $('results').querySelectorAll('.equipment-group')){d.open=open;if(open){openGroups.add(d.dataset.equipmentGroup);fillGroup(d);}else openGroups.delete(d.dataset.equipmentGroup);}return;}
  const more=event.target.closest('[data-group-more]');if(more){fillGroup(more.closest('.equipment-group'),true);return;}
+ const productionRow=event.target.closest('[data-production-row]');
+ if(productionRow){if(event.target.closest('button,a,input,select,textarea'))return;startEdit('production',productionRow.dataset.productionRow);return;}
  const row=event.target.closest('[data-event-row]');if(!row)return;selectRow(row.dataset.eventRow);if(event.target.closest('button,a,input,select,textarea'))return;if(row.tabIndex>=0)startEdit('event',row.dataset.eventRow);
 });
 $('results').addEventListener('keydown',event=>{if(event.target.matches('[data-event-row]')&&(event.key==='Enter'||event.key===' ')){event.preventDefault();if(!event.repeat&&event.target.tabIndex>=0){selectRow(event.target.dataset.eventRow);startEdit('event',event.target.dataset.eventRow);}}});
+$('results').addEventListener('keydown',event=>{if(event.target.matches('[data-production-row]')&&(event.key==='Enter'||event.key===' ')){event.preventDefault();if(!event.repeat)startEdit('production',event.target.dataset.productionRow);}});
 $('desktopShift').addEventListener('change',()=>{if(currentTab==='events')void loadEventWindow();});
 if(typeof MutationObserver!=='undefined')new MutationObserver(()=>{if($('results').querySelector('.equipment-group'))for(const d of $('results').querySelectorAll('.equipment-group'))if(editing?.type==='event'&&groupRows.get(d.dataset.equipmentGroup)?.some(row=>String(row.id)===String(editing.row.id)))d.open=true;}).observe($('editor'),{attributes:true,attributeFilter:['class']});
 })();
