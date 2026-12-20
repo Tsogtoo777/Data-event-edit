@@ -404,7 +404,24 @@ async function validateEditStart(row,start){
  return {originalNext,previous,gap};
 }
 
-function eqName(id){const e=equipment.find(x=>String(x.id)===String(id));return e?e.name:`Техник #${id??"—"}`;}
+function eqFullName(id){const e=equipment.find(x=>String(x.id)===String(id));return e?e.name:`Техник #${id??"—"}`;}
+function equipmentShortName(name){
+ const raw=String(name||'').trim(),key=raw.replace(/\s+/g,'').toUpperCase();
+ let m;
+ if((m=key.match(/^CATBULLDOZER(D10T-?\d{2})$/)))return m[1].replace(/D10T-?/,'D10T-');
+ if((m=key.match(/^CATGRADER(16M-?\d{2})$/)))return m[1].replace(/16M-?/,'16M-');
+ if(/^CATWHEELLOADER994H$/.test(key))return '994H';
+ if(/^DOZERK375A$/.test(key))return 'K375A';
+ if((m=key.match(/^KOMATSU830E-5\/(\d{3})\/?$/)))return '830-'+m[1];
+ if(/^KOMATSUWA900-8R$/.test(key))return 'WA900-8R';
+ if(/^PC3000-6D$/.test(key))return 'PC3000';
+ if(/^SANDVIKDI650I$/.test(key))return 'DI650i';
+ if((m=key.match(/^SANDVIKDR410IE-?(\d{2}).*$/)))return 'DR410iE-'+m[1];
+ if(/^WA-?470$/.test(key))return 'WA470';
+ if(/^WATERTRUCK-?0?1$/.test(key))return 'Усны машин-01';
+ return raw||'—';
+}
+function eqName(id){return equipmentShortName(eqFullName(id));}
 // Only haul trucks and drills are production equipment; keep all equipment for event editing.
 function productionEquipmentKind(e){
  const name=String(e?.name||'').toLowerCase();
@@ -447,13 +464,13 @@ function populateEquipmentFilter(){
  const select=$('filterEquipment'),previous=select.value;
  const list=currentTab==='production'?productionEquipment():equipment;
  const label=currentTab==='production'?'Бүх БелАЗ / Өрөм':'Бүх техник';
- select.innerHTML=`<option value="">${label}</option>`+list.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');
+ select.innerHTML=`<option value="">${label}</option>`+list.map(x=>`<option value="${esc(x.id)}" title="${esc(x.name)}">${esc(equipmentShortName(x.name))}</option>`).join('');
  select.value=list.some(x=>String(x.id)===previous)?previous:'';
 }
 function filteredRows(){const day=$('filterDate').value, eq=$('filterEquipment').value, hour=$('filterHour').value, q=$('filterText').value.trim().toLowerCase();const rows=currentTab==='events'?events:production.filter(r=>productionEquipmentKind(equipment.find(e=>String(e.id)===String(r.equipment_id))));return rows.filter(r=>{
  const rd=currentTab==='events'?localDate(r.start_time):String(r.production_date||'');
  if(day&&rd!==day)return false;if(eq&&String(r.equipment_id)!==eq)return false;if(currentTab==='production'&&hour!==''&&Number(r.hour_slot)!==Number(hour))return false;
- const parts=currentTab==='events'?[eqName(r.equipment_id),r.status,r.operator_name,r.comment,r.smu,r.km]:[eqName(r.equipment_id),r.production_type,r.material_type,r.measure_type,r.amount,r.hole_count,r.comment,r.hour_slot,r.production_date,r.block_code,r.level_name];
+ const parts=currentTab==='events'?[eqName(r.equipment_id),eqFullName(r.equipment_id),r.status,r.operator_name,r.comment,r.smu,r.km]:[eqName(r.equipment_id),eqFullName(r.equipment_id),r.production_type,r.material_type,r.measure_type,r.amount,r.hole_count,r.comment,r.hour_slot,r.production_date,r.block_code,r.level_name];
  return !q||parts.some(x=>String(x??'').toLowerCase().includes(q));});}
 function renderResults(){const rows=filteredRows();const shown=rows.slice(0,300);let html=`<div class="editor-head"><h2 style="margin:0;color:var(--orange)">${currentTab==='events'?'Төлөвийн бүртгэл':'Бүтээлийн бүртгэл'}</h2><span class="count">${rows.length} мөр · хамгийн ихдээ 300-г харуулна</span></div>`;
  if(!rows.length)html+='<p class="subtle">Тохирох бүртгэл олдсонгүй. Огноо, техник эсвэл хайлтын үгийг өөрчилнө үү.</p>';
@@ -711,7 +728,7 @@ function showNewEvent(defaults={}){
   <section class="editor-section">
    <div class="editor-section-head"><span class="editor-step">01</span><div><h3>Техник ба төлөв</h3><p>Бүртгэл аль техник, ямар төлөвт хамаарахыг сонгоно.</p></div></div>
    <div class="formrow editor-grid">
-    <label>Техник<select id="nEquipment" ${newEventGap?"disabled":""} required><option value="">Техник сонгох</option>${equipment.map(x=>`<option value="${esc(x.id)}"${String(x.id)===String(id)?' selected':''}>${esc(x.name)}</option>`).join('')}</select></label>
+    <label>Техник<select id="nEquipment" ${newEventGap?"disabled":""} required><option value="">Техник сонгох</option>${equipment.map(x=>`<option value="${esc(x.id)}" title="${esc(x.name)}"${String(x.id)===String(id)?' selected':''}>${esc(equipmentShortName(x.name))}</option>`).join('')}</select></label>
     <label>Төлөв хайх<input id="nStatusSearch" type="search" placeholder="Төлөвийн нэрээр хайх..." autocomplete="off"><select id="nStatus" required><option value="">Төлөв сонгох</option>${opts(statusNames,'')}</select><small id="nStatusCount" class="field-help">${statusNames.length} төлөв байна</small></label>
    </div>
   </section>
@@ -935,7 +952,7 @@ const tables={equipment_events:'Төлөв',production_logs:'Бүтээл',ets_s
 const labels={start_time:'Эхэлсэн цаг',end_time:'Дууссан цаг',status:'Төлөв',operator_name:'Оператор',smu:'Мото цаг',km:'КМ',comment:'Тайлбар',amount:'Бүтээлийн хэмжээ',hour_slot:'Цаг',production_date:'Бүтээлийн огноо',material_type:'Материал',dump_equipment_id:'Ачуулсан экскаватор',hole_count:'Цооногийн тоо',block_code:'Блок',level_name:'Түвшин',note:'Хүлээлцэх мэдээлэл',state:'Хүлээлцэх төлөв',responsible:'Хариуцагч',receiver_name:'Хүлээн авсан хүн',received_at:'Хүлээн авсан цаг'};
 const when=v=>new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Ulaanbaatar',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date(v));
 $('auditPanel').innerHTML='<h2>Өөрчлөлтийн түүх</h2><p class="subtle">SQL тохиргоо суулгаснаас хойших өөрчлөлтүүд. Нэг үйлдлээр хөрш хоёр төлөв зассан бол тус бүрийн мөр харагдана. Систем өмнөх төлвийг хаасан шинэчлэлт мөн орно. Автоматаар буцаах, хадгалах үйлдэл байхгүй.</p><div class="row"><label>Эх сурвалж<select id="auTable"><option value="">Бүгд</option><option value="equipment_events">Төлөв</option><option value="production_logs">Бүтээл</option><option value="ets_shift_handovers_v1">Хүлээлцэх</option></select></label><label>Бүртгэлийн ID<input id="auId" maxlength="100"></label><label>Техник<select id="auEquipment"><option value="">Бүх техник</option></select></label><button id="auLoad">Түүх татах</button></div><p id="auMessage" role="status"></p><div id="auRows"></div><button id="auMore" class="hidden">Өмнөх 50 өөрчлөлт</button>';
-function populate(){const value=$('auEquipment').value;$('auEquipment').innerHTML='<option value="">Бүх техник</option>'+equipment.map(e=>'<option value="'+escape(e.id)+'">'+escape(e.name)+'</option>').join('');$('auEquipment').value=value;}
+function populate(){const value=$('auEquipment').value;$('auEquipment').innerHTML='<option value="">Бүх техник</option>'+equipment.map(e=>'<option value="'+escape(e.id)+'" title="'+escape(e.name)+'">'+escape(equipmentShortName(e.name))+'</option>').join('');$('auEquipment').value=value;}
 function show(){visible=true;for(const id of ['filters','results','newEventPanel','editor'])$(id).classList.add('hidden');$('auditPanel').classList.remove('hidden');document.querySelectorAll('[data-tab]').forEach(b=>b.classList.remove('active'));$('auditHistoryTab').classList.add('active');populate();}
 function hide(){visible=false;token++;$('auditPanel').classList.add('hidden');$('auditHistoryTab').classList.remove('active');$('filters').classList.remove('hidden');$('results').classList.remove('hidden');}
 function value(v,key){if(v===null)return '—';if(typeof v==='object')return JSON.stringify(v);if(/(?:_at|_time)$/.test(key)&&Number.isFinite(Date.parse(v)))return when(v);return String(v);}
@@ -1045,7 +1062,7 @@ function productionRowsForWindow(window,filters){
   if(start>=window[1]||start+3600000<=window[0])return false;
   if(eq&&String(row.equipment_id)!==eq)return false;
   if(!q)return true;
-  const parts=[eqName(row.equipment_id),row.operator_name,row.dump_operator_name,row.production_type,row.measure_type,row.amount,row.material_type,row.block_code,row.level_name,row.comment,row.id,row.dump_equipment_id==null?'':eqName(row.dump_equipment_id)];
+  const parts=[eqName(row.equipment_id),eqFullName(row.equipment_id),row.operator_name,row.dump_operator_name,row.production_type,row.measure_type,row.amount,row.material_type,row.block_code,row.level_name,row.comment,row.id,row.dump_equipment_id==null?'':eqName(row.dump_equipment_id),row.dump_equipment_id==null?'':eqFullName(row.dump_equipment_id)];
   return parts.some(value=>String(value??'').toLocaleLowerCase().includes(q));
  }).map(row=>({...row,__viewKind:'production',__viewStart:productionBucket(row)}));
 }
@@ -1084,7 +1101,7 @@ function rowHTML(row,flags){
  const attributes=isProduction?'data-production-row="'+rowId+'"':'data-event-row="'+rowId+'"';
  return '<tr '+attributes+' tabindex="0" class="'+(!isProduction&&String(selectedId)===rawId?'desktop-selected':'')+'" aria-label="'+esc(equipmentName+' · '+status+' · '+timeText+' · Засах')+'">'+
   '<td class="number">'+rowId+'</td><td class="register-time-cell">'+timeHtml+'</td><td class="operator" title="'+esc(operator)+'">'+esc(operator)+'</td>'+
-  '<td class="register-equipment">'+esc(equipmentName)+extra+'</td><td>'+(isProduction?'<span class="register-production-status">'+esc(status)+'</span>':statusPill(row.status))+'</td>'+
+  '<td class="register-equipment" title="'+esc(eqFullName(row.equipment_id))+'">'+esc(equipmentName)+extra+'</td><td>'+(isProduction?'<span class="register-production-status">'+esc(status)+'</span>':statusPill(row.status))+'</td>'+
   '<td class="register-location">'+esc(locationText(row))+'</td><td class="number">'+esc(metric.value)+'</td><td>'+esc(metric.code)+'</td>'+
   '<td>'+esc(material)+'</td><td>'+esc(eventType)+(warning?'<div class="register-warnings">'+warning+'</div>':'')+'</td>'+
   '<td>—</td><td>'+actions+'</td></tr>';
@@ -1094,8 +1111,8 @@ function fillGroup(details,more=false){
  const key=details.dataset.equipmentGroup,rows=groupRows.get(key)||[],body=details.querySelector('[data-group-content]');if(!body)return;
  let count=loadedCounts.get(key)||100;if(more)count+=100;count=Math.min(count,rows.length);loadedCounts.set(key,count);
  body.innerHTML='<div class="desktop-table-wrap register-table-wrap"><table class="event-table register-table"><thead><tr>'+
- '<th title="Дэс дугаар">Д/д</th><th title="Эхэлсэн болон дууссан огноо, цаг">Цаг</th><th title="Үндсэн операторын нэр">Опер.</th><th title="Үндсэн техник">Техник</th><th title="Техникийн тухайн үеийн төлөв">Төлөв</th>'+
- '<th title="Тухайн цагт хүчинтэй ажлын байршил">Байршил</th><th title="Бүтээлийн хэмжээ эсвэл хэмжилтийн утга">Хэмж. утга</th><th title="Хэмжилтийн нэгж">Нэгж</th><th title="Зөөвөрлөсөн материал">Зөөвөр. мат.</th><th title="Үйл явдал эсвэл бүтээлийн бүртгэлийн төрөл">Бүрт. төрөл</th><th title="Техникт оноосон материал">Оноосон мат.</th><th title="Бүртгэл засах болон түүх харах үйлдэл">Үйлдэл</th>'+
+ '<th>№</th><th>Цагийн мэдээлэл</th><th>Оператор</th><th>Техник</th><th>Төлөв</th>'+
+ '<th>Ажлын байршил</th><th>Хэмжилтийн утга</th><th>Хэмжих нэгж</th><th>Зөөвөрлөсөн материал</th><th>Бүртгэлийн төрөл</th><th>Оноосон материал</th><th>Үйлдэл</th>'+
  '</tr></thead><tbody>'+rows.slice(0,count).map(row=>rowHTML(row,row.__viewKind==='event'?(analysis.get(String(row.id))||[]):[])).join('')+'</tbody></table></div>'+
  (count<rows.length?'<div class="group-more"><button type="button" data-group-more="'+esc(key)+'">Дараах 100 мөр · '+count+' / '+rows.length+'</button></div>':'');
 }
@@ -1131,7 +1148,7 @@ renderResults=function(){
   const gaps=flags.filter(f=>f.kind==='gap').length,overlaps=flags.filter(f=>f.kind==='overlap'||f.kind==='invalid').length;
   const productionCount=list.filter(row=>row.__viewKind==='production').length;
   const open=openGroups.has(key)||String($('filterEquipment').value)===key||list.some(row=>editing?.type===(row.__viewKind==='event'?'event':'production')&&String(editing.row.id)===String(row.id));
-  html+='<details class="equipment-group" data-equipment-group="'+esc(key)+'" '+(open?'open':'')+'><summary><strong>'+esc(eqName(list[0].equipment_id))+'</strong><span class="group-count">'+list.length+' мөр · '+eventRows.length+' төлөв · '+productionCount+' бүтээл</span>'+
+  html+='<details class="equipment-group" data-equipment-group="'+esc(key)+'" '+(open?'open':'')+'><summary title="'+esc(eqFullName(list[0].equipment_id))+'"><strong>'+esc(eqName(list[0].equipment_id))+'</strong><span class="group-count">'+list.length+' мөр · '+eventRows.length+' төлөв · '+productionCount+' бүтээл</span>'+
    (gaps?'<span class="group-warning">'+gaps+' завсар</span>':'')+(overlaps?'<span class="group-alert">'+overlaps+' цагийн зөрүү</span>':'')+
    '<button type="button" data-group-add="'+esc(key)+'">＋ Төлөв нэмэх</button></summary><div data-group-content></div></details>';
  }
