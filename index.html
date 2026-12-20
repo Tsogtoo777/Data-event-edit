@@ -706,7 +706,6 @@ function showNewEvent(defaults={}){
  if(!canUse())return tell('Нэвтрэх эрхээ шалгана уу.',true);
  if(newEventUncertain)return tell('Өмнөх нэмэх хүсэлтийн үр дүн тодорхойгүй. Бүртгэлийг шалгаж байж хуудсыг дахин нээнэ үү.',true);
  closeEditor();
- 
  const id=defaults.equipment_id??$('filterEquipment').value;
  $('newEventPanel').innerHTML=`<div class="editor-head editor-dialog-head">
   <div class="editor-heading-copy"><span class="editor-kicker">ШИНЭ ҮЙЛ ЯВДЛЫН БҮРТГЭЛ</span><h2>Шинэ төлөв нэмэх</h2><p>Шинэ бүртгэлийг хадгалахын өмнө давхцал болон цагийн заагийг шалгана.</p></div>
@@ -723,10 +722,9 @@ function showNewEvent(defaults={}){
   <section class="editor-section">
    <div class="editor-section-head"><span class="editor-step">02</span><div><h3>Хугацаа</h3><p>Бүх цаг Улаанбаатарын цагаар.</p></div></div>
    <div class="formrow editor-grid">
-    <label>Эхэлсэн цаг<input id="nStart" type="datetime-local" step="60"  value="${esc(historicalInput(defaults.start))}" required></label>
-    <label>Дууссан цаг · заавал биш<input id="nEnd" type="datetime-local" step="60"  value="${esc(historicalInput(defaults.end))}"><small class="field-help">Хоосон бол дараагийн төлөвийн эхлэлээр хаана. Дараагийн төлөвгүй бол нээлттэй үлдэнэ.</small></label>
+    <label>Эхэлсэн цаг<input id="nStart" type="datetime-local" step="60" value="${esc(historicalInput(defaults.start))}" required></label>
+    <label>Дууссан цаг · заавал биш<input id="nEnd" type="datetime-local" step="60" value="${esc(historicalInput(defaults.end))}"><small class="field-help">Хоосон бол дараагийн төлөвийн эхлэлээр хаана. Дараагийн төлөвгүй бол нээлттэй үлдэнэ.</small></label>
    </div>
-   
   </section>
   <section class="editor-section">
    <div class="editor-section-head"><span class="editor-step">03</span><div><h3>Оператор ба хэмжүүр</h3><p>Мэдээлэл байхгүй бол хэмжүүрийг хоосон үлдээж болно.</p></div></div>
@@ -758,7 +756,6 @@ async function getNewEventConflict(payload){
 }
 document.addEventListener('click',e=>{
  if(e.target.closest('#addEventButton'))showNewEvent();
- 
  if(e.target.closest('#closeNewEvent,#cancelNewEvent')&&!newEventBusy)$('newEventPanel').classList.add('hidden');
 });
 $('newEventPanel').addEventListener('change',e=>{
@@ -776,13 +773,11 @@ $('newEventPanel').addEventListener('submit',async e=>{
  try{
   if(!canUse())throw Error('Нэвтрэх эрхээ шалгана уу.');
   const payload=validateNewEvent({equipment_id:$('nEquipment').value,status:$('nStatus').value,start:$('nStart').value,end:$('nEnd').value,operator:$('nOperator').value,comment:'',smu:$('nSmu').value,km:$('nKm').value});
-  
   let conflict=await getNewEventConflict(payload);
   if(conflict)throw Error('ID '+conflict.id+' бүртгэлтэй давхцаж байна. Хуучин мөрийг өөрчилсөнгүй.');
   const minutes=(Date.parse(payload.end_time)-Date.parse(payload.start_time))/60000;
-  if(!await AppDialog.confirm(eqName(payload.equipment_id)+'\n'+payload.status+'\n'+historicalInput(payload.start_time).replace('T',' ')+' – '+historicalInput(payload.end_time).replace('T',' ')+' (UTC+8)\n'+minutes.toFixed(3)+' минут'+'\nОператор: '+(payload.operator_name||'—')+'\n\nШИНЭ бүртгэл нэмэх үү?'))return;
+  if(!await AppDialog.confirm(eqName(payload.equipment_id)+'\n'+payload.status+'\n'+historicalInput(payload.start_time).replace('T',' ')+' – '+historicalInput(payload.end_time).replace('T',' ')+' (UTC+8)\n'+minutes.toFixed(3)+' минут\nОператор: '+(payload.operator_name||'—')+'\n\nШИНЭ бүртгэл нэмэх үү?'))return;
   // Recheck after the confirmation. Database constraints remain authoritative.
-  
   conflict=await getNewEventConflict(payload);if(conflict)throw Error('Шалгах хооронд ID '+conflict.id+' бүртгэл нэмэгдсэн байна. Хадгалсангүй.');
   insertAttempted=true;
   const {data,error}=await sb.from('equipment_events').insert(payload).select('id').single();
