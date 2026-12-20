@@ -61,3 +61,69 @@ button.primary:hover:not(:disabled),.primary:hover:not(:disabled){background:#ff
  .event-table .status-pill{font-weight:700}
  #editor,#newEventPanel{border-radius:12px}
 }
+
+
+/* Unified equipment event + production register */
+.register-table-wrap{
+ overflow-x:auto;
+ overscroll-behavior-x:contain;
+ border:1px solid #465462;
+ border-radius:8px;
+ background:#1e2731;
+}
+.register-table{
+ width:100%;
+ min-width:1660px;
+ table-layout:fixed;
+ border-collapse:separate;
+ border-spacing:0;
+ font-size:12px;
+}
+.register-table th,.register-table td{
+ padding:8px 9px;
+ border-bottom:1px solid #465462;
+ border-right:1px solid #35414d;
+ text-align:left;
+ vertical-align:middle;
+ line-height:1.4;
+ white-space:normal;
+ overflow-wrap:anywhere;
+}
+.register-table th{
+ position:sticky;
+ top:0;
+ z-index:2;
+ background:#303b48;
+ color:#e2e9f1;
+ font-weight:750;
+ white-space:nowrap;
+}
+.register-table th:nth-child(1){width:62px}
+.register-table th:nth-child(2){width:180px}
+.register-table th:nth-child(3){width:160px}
+.register-table th:nth-child(4){width:190px}
+.register-table th:nth-child(5){width:190px}
+.register-table th:nth-child(6){width:215px}
+.register-table th:nth-child(7){width:120px}
+.register-table th:nth-child(8){width:110px}
+.register-table th:nth-child(9){width:150px}
+.register-table th:nth-child(10){width:165px}
+.register-table th:nth-child(11){width:140px}
+.register-table th:nth-child(12){width:180px}
+.register-table tr[data-production-row]{background:#202d32}
+.register-table tr[data-production-row]:hover{background:#2a3d40}
+.register-table tr[data-event-row]:hover{background:#354355}
+.register-table tr.desktop-selected{background:#354557;box-shadow:inset 4px 0 #ff8a38}
+.register-table .register-location{color:#f0d6a5;font-weight:650}
+.register-table .register-equipment{font-weight:700;color:#f1f4f7}
+.register-table .register-sub{display:block;margin-top:4px;color:#b9c7d4;font-size:10px;font-weight:500}
+.register-table .register-production-status{display:inline-block;padding:3px 7px;border-radius:5px;background:#284f45;color:#c7f0df;font-weight:700}
+.register-table .register-warnings{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.register-table .row-flag{display:inline-flex;padding:2px 5px;border-radius:4px;font-size:10px}
+.register-warning-text{color:#ffc48b}
+.register-table .actions{display:flex;flex-wrap:wrap;gap:4px}
+.register-table .actions button{padding:5px 7px;font-size:11px;white-space:nowrap}
+@media(max-width:760px){
+ .register-table-wrap{max-width:calc(100vw - 36px)}
+ .register-table{min-width:1540px}
+}
