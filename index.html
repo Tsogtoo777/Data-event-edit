@@ -1094,8 +1094,8 @@ function fillGroup(details,more=false){
  const key=details.dataset.equipmentGroup,rows=groupRows.get(key)||[],body=details.querySelector('[data-group-content]');if(!body)return;
  let count=loadedCounts.get(key)||100;if(more)count+=100;count=Math.min(count,rows.length);loadedCounts.set(key,count);
  body.innerHTML='<div class="desktop-table-wrap register-table-wrap"><table class="event-table register-table"><thead><tr>'+
- '<th>№</th><th>Цагийн мэдээлэл</th><th>Оператор</th><th>Техник</th><th>Төлөв</th>'+
- '<th>Ажлын байршил</th><th>Хэмжилтийн утга</th><th>Хэмжих нэгж</th><th>Зөөвөрлөсөн материал</th><th>Бүртгэлийн төрөл</th><th>Оноосон материал</th><th>Үйлдэл</th>'+
+ '<th title="Дэс дугаар">Д/д</th><th title="Эхэлсэн болон дууссан огноо, цаг">Цаг</th><th title="Үндсэн операторын нэр">Опер.</th><th title="Үндсэн техник">Техник</th><th title="Техникийн тухайн үеийн төлөв">Төлөв</th>'+
+ '<th title="Тухайн цагт хүчинтэй ажлын байршил">Байршил</th><th title="Бүтээлийн хэмжээ эсвэл хэмжилтийн утга">Хэмж. утга</th><th title="Хэмжилтийн нэгж">Нэгж</th><th title="Зөөвөрлөсөн материал">Зөөвөр. мат.</th><th title="Үйл явдал эсвэл бүтээлийн бүртгэлийн төрөл">Бүрт. төрөл</th><th title="Техникт оноосон материал">Оноосон мат.</th><th title="Бүртгэл засах болон түүх харах үйлдэл">Үйлдэл</th>'+
  '</tr></thead><tbody>'+rows.slice(0,count).map(row=>rowHTML(row,row.__viewKind==='event'?(analysis.get(String(row.id))||[]):[])).join('')+'</tbody></table></div>'+
  (count<rows.length?'<div class="group-more"><button type="button" data-group-more="'+esc(key)+'">Дараах 100 мөр · '+count+' / '+rows.length+'</button></div>':'');
 }
