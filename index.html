@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Data Event Edit · Operator D1</title>
+<title>Техникийн үйл явдлын бүртгэл</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 :root{color-scheme:dark;--orange:#ff6b1b;--bg:#080808;--panel:#151515;--line:#343434;--muted:#b8a69a;--good:#72d79a;--bad:#ff9292}
@@ -154,7 +154,7 @@ table{border-collapse:collapse;font-variant-numeric:tabular-nums}table th,table 
 <link rel="stylesheet" href="/ui-polish-v5.css?v=20261220-fit-table1">
 </head>
 <body>
-<header><div><h1>⛏ DATA EVENT EDIT</h1><small>Төлөв, бүтээл засах · Компьютерийн хүснэгт · E2.5</small></div><div class="actions"><span id="who" class="subtle"></span><button id="logoutBtn" class="hidden">Гарах</button></div></header>
+<header><div><h1>⛏ ТЕХНИКИЙН БҮРТГЭЛ</h1><small>Төлөв, бүтээл засварлах · Компьютерийн бүртгэлийн хүснэгт</small></div><div class="actions"><span id="who" class="subtle"></span><button id="logoutBtn" class="hidden">Гарах</button></div></header>
 <main>
 <section id="loginView" class="panel login">
   <h2 style="margin-top:0;color:var(--orange)">Нэвтрэх</h2>
@@ -171,7 +171,7 @@ table{border-collapse:collapse;font-variant-numeric:tabular-nums}table th,table 
   <section id="auditPanel" class="panel hidden"></section>
 <section id="results" class="panel"></section>
   <section id="newEventPanel" class="panel hidden"></section><section id="editor" class="panel hidden"></section>
-  <p class="footer">MAK загвар · Үндсэн Data Event аппын файлыг өөрчлөхгүй. Нэвтрэлт, өгөгдлийн сангийн RLS бодлого Supabase дээр зөв тохирсон байх ёстой.</p>
+  <p class="footer">MAK загвар · Үндсэн техникийн бүртгэлийн системийн өгөгдөлд шууд өөрчлөлт оруулахгүй. Хандах эрхийг өгөгдлийн сан шалгана.</p>
 </section>
 </main><div id="toast" class="toaster"></div>
 <script>(function(root){
@@ -474,7 +474,7 @@ function startEdit(type,id){const r=findCurrent(type,id);if(!r)return tell('За
 function renderEventEditor(r){
  const states=statusNames;
  $('editor').innerHTML=`<div class="editor-head editor-dialog-head">
-  <div class="editor-heading-copy"><span class="editor-kicker">EVENT EDITOR · ID ${esc(r.id)}</span><h2>Төлөвийн бүртгэл засах</h2><p>Техник, төлөв, цаг болон операторын мэдээллийг нэг дороос засна.</p></div>
+  <div class="editor-heading-copy"><span class="editor-kicker">ҮЙЛ ЯВДЛЫН ЗАСВАР · ДУГААР ${esc(r.id)}</span><h2>Төлөвийн бүртгэл засах</h2><p>Техник, төлөв, цаг болон операторын мэдээллийг нэг дороос засна.</p></div>
   <button type="button" data-cancel-edit aria-label="Хаах">Хаах</button>
  </div>
  <form id="editEventForm" class="editor-form">
@@ -486,7 +486,7 @@ function renderEventEditor(r){
    </div>
   </section>
   <section class="editor-section">
-   <div class="editor-section-head"><span class="editor-step">02</span><div><h3>Хугацаа</h3><p>Бүх цаг Улаанбаатарын цагаар (UTC+8).</p></div></div>
+   <div class="editor-section-head"><span class="editor-step">02</span><div><h3>Хугацаа</h3><p>Бүх цаг Улаанбаатарын цагаар.</p></div></div>
    <div class="formrow editor-grid">
     <label>Эхэлсэн цаг<input id="eStart" type="datetime-local" value="${esc(historicalInput(r.start_time))}" required></label>
     <label>Дууссан цаг<input id="eEnd" type="datetime-local" value="${esc(historicalInput(r.end_time))}"><small class="field-help">Дараагийн төлөвийн эхлэлтэй автоматаар залгана. Хоосон бол нээлттэй үлдэнэ.</small></label>
@@ -704,7 +704,7 @@ function showNewEvent(defaults={}){
  newEventGap=defaults.gap||null;
  const id=defaults.equipment_id??$('filterEquipment').value;
  $('newEventPanel').innerHTML=`<div class="editor-head editor-dialog-head">
-  <div class="editor-heading-copy"><span class="editor-kicker">EVENT EDITOR · NEW RECORD</span><h2>Шинэ төлөв нэмэх</h2><p>Шинэ бүртгэлийг хадгалахын өмнө давхцал болон цагийн заагийг шалгана.</p></div>
+  <div class="editor-heading-copy"><span class="editor-kicker">ШИНЭ ҮЙЛ ЯВДЛЫН БҮРТГЭЛ</span><h2>Шинэ төлөв нэмэх</h2><p>Шинэ бүртгэлийг хадгалахын өмнө давхцал болон цагийн заагийг шалгана.</p></div>
   <button type="button" id="closeNewEvent" aria-label="Хаах">Хаах</button>
  </div>
  <form id="newEventForm" class="editor-form">
@@ -716,7 +716,7 @@ function showNewEvent(defaults={}){
    </div>
   </section>
   <section class="editor-section">
-   <div class="editor-section-head"><span class="editor-step">02</span><div><h3>Хугацаа</h3><p>Бүх цаг Улаанбаатарын цагаар (UTC+8).</p></div></div>
+   <div class="editor-section-head"><span class="editor-step">02</span><div><h3>Хугацаа</h3><p>Бүх цаг Улаанбаатарын цагаар.</p></div></div>
    <div class="formrow editor-grid">
     <label>Эхэлсэн цаг<input id="nStart" type="datetime-local" step="60" ${newEventGap?"readonly":""} value="${esc(historicalInput(defaults.start))}" required></label>
     <label>Дууссан цаг · заавал биш<input id="nEnd" type="datetime-local" step="60" ${newEventGap?"readonly":""} value="${esc(historicalInput(defaults.end))}"><small class="field-help">Хоосон бол дараагийн төлөвийн эхлэлээр хаана. Дараагийн төлөвгүй бол нээлттэй үлдэнэ.</small></label>
@@ -1094,8 +1094,8 @@ function fillGroup(details,more=false){
  const key=details.dataset.equipmentGroup,rows=groupRows.get(key)||[],body=details.querySelector('[data-group-content]');if(!body)return;
  let count=loadedCounts.get(key)||100;if(more)count+=100;count=Math.min(count,rows.length);loadedCounts.set(key,count);
  body.innerHTML='<div class="desktop-table-wrap register-table-wrap"><table class="event-table register-table"><thead><tr>'+
- '<th>Row</th><th>Event Time · UTC+8</th><th>Primary Operator</th><th>Primary Equipment</th><th>Primary Status</th>'+
- '<th>Assigned Location</th><th>Measure Value</th><th>Measure Code</th><th>Movement Material</th><th>Event Type</th><th>Assigned Material</th><th>Үйлдэл</th>'+
+ '<th>№</th><th>Цагийн мэдээлэл</th><th>Оператор</th><th>Техник</th><th>Төлөв</th>'+
+ '<th>Ажлын байршил</th><th>Хэмжилтийн утга</th><th>Хэмжих нэгж</th><th>Зөөвөрлөсөн материал</th><th>Бүртгэлийн төрөл</th><th>Оноосон материал</th><th>Үйлдэл</th>'+
  '</tr></thead><tbody>'+rows.slice(0,count).map(row=>rowHTML(row,row.__viewKind==='event'?(analysis.get(String(row.id))||[]):[])).join('')+'</tbody></table></div>'+
  (count<rows.length?'<div class="group-more"><button type="button" data-group-more="'+esc(key)+'">Дараах 100 мөр · '+count+' / '+rows.length+'</button></div>':'');
 }
@@ -1175,7 +1175,7 @@ if(typeof MutationObserver!=='undefined')new MutationObserver(()=>{if($('results
 let active=null,busy=false;
 const panel=$('newEventPanel');
 const priorNew=showNewEvent;
-showNewEvent=function(){priorNew.apply(this,arguments);const info=panel.querySelector('p.subtle');if(info)info.textContent='Эхлэх цаг, төлөвөө оруулна (UTC+8). Дуусах цаг хоосон бол дараагийн төлөвтэй автоматаар залгана; дараагийн төлөвгүй бол үргэлжилж байгаа төлөв болно. Дуусах цаг өгвөл тэр хугацаанд нөхөж оруулна. Өөрчлөлтийг шалгаж байж хадгална.';};
+showNewEvent=function(){priorNew.apply(this,arguments);const info=panel.querySelector('p.subtle');if(info)info.textContent='Эхлэх цаг, төлөвөө оруулна (Улаанбаатарын цагаар). Дуусах цаг хоосон бол дараагийн төлөвтэй автоматаар залгана; дараагийн төлөвгүй бол үргэлжилж байгаа төлөв болно. Дуусах цаг өгвөл тэр хугацаанд нөхөж оруулна. Өөрчлөлтийг шалгаж байж хадгална.';};
 const priorEditor=renderEventEditor;
 renderEventEditor=function(row){priorEditor(row);const actions=$('editor').querySelector('#editEventForm .actions');if(actions){const button=document.createElement('button');button.type='button';button.className='danger';button.dataset.cancelE2=String(row.id);button.textContent='Төлөв цуцлах';actions.append(button);}};
 const dialog=document.createElement('dialog');dialog.id='previewE2';
@@ -1191,7 +1191,7 @@ async function preview(operation,input){
  busy=true;
  try{const data=await rpc('preview',operation,input);active={operation,input,plan:data.plan,request:crypto.randomUUID(),uncertain:false};
   $('e2Title').textContent=operation==='cancel'?'Төлөв цуцлах — урьдчилсан шалгалт':'Төлөв нэмэх — урьдчилсан шалгалт';
-  $('e2Equipment').textContent=data.plan.equipment_name+' · UTC+8';
+  $('e2Equipment').textContent=data.plan.equipment_name+' · Улаанбаатарын цагаар';
   $('e2Summary').textContent='DATA-ийн одоогийн төлөв: '+(data.plan.summary_before||'Нээлттэй төлөвгүй')+' → '+(data.plan.summary_after||'Нээлттэй төлөвгүй');
   $('e2Rows').innerHTML='<table><thead><tr><th>Үйлдэл / ID</th><th>Өмнө</th><th>Дараа</th></tr></thead><tbody>'+data.plan.changes.map(c=>'<tr><td>'+esc(verbs[c.kind]||c.kind)+'<br>'+esc(c.before?.id?'ID '+c.before.id:'Шинэ ID')+'</td><td>'+detail(c.before)+'</td><td>'+detail(c.after)+'</td></tr>').join('')+'</tbody></table>';
   hideError('e2Error');$('e2Message').textContent=(operation==='insert'&&data.plan.auto_end?(data.plan.next_boundary?'Дуусах цагийг дараагийн ID '+data.plan.next_boundary.id+' төлөвийн эхлэлээр автоматаар залгана. ':'Дараагийн төлөв алга. Шинэ төлөв нээлттэй үргэлжилнэ. '):'')+'Хадгалах хүртэл бүртгэл өөрчлөгдөхгүй.';$('e2Save').disabled=false;$('e2Save').textContent='Баталгаажуулж хадгалах';dialog.showModal();
