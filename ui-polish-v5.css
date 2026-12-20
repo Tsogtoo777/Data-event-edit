@@ -499,3 +499,79 @@ button.primary:hover:not(:disabled),.primary:hover:not(:disabled){background:#ff
  font-size:10px;
  font-weight:700;
 }
+
+
+/* E5.3: fit the complete equipment register on common desktop screens */
+@media(min-width:1250px){
+ .register-table-wrap{
+  width:100%;
+  max-width:100%;
+  overflow-x:auto;
+ }
+ .register-table{
+  width:100%;
+  min-width:0!important;
+  table-layout:fixed;
+  font-size:10.5px;
+ }
+ .register-table th,.register-table td{
+  padding:6px 5px;
+  line-height:1.3;
+  overflow-wrap:anywhere;
+ }
+ .register-table th{
+  font-size:10px;
+  white-space:normal;
+ }
+ .register-table th:nth-child(1){width:48px}
+ .register-table th:nth-child(2){width:142px}
+ .register-table th:nth-child(3){width:120px}
+ .register-table th:nth-child(4){width:140px}
+ .register-table th:nth-child(5){width:150px}
+ .register-table th:nth-child(6){width:155px}
+ .register-table th:nth-child(7){width:95px}
+ .register-table th:nth-child(8){width:90px}
+ .register-table th:nth-child(9){width:110px}
+ .register-table th:nth-child(10){width:120px}
+ .register-table th:nth-child(11){width:105px}
+ .register-table th:nth-child(12){width:120px}
+ .register-table td.register-time-cell{
+  width:142px;
+  min-width:142px;
+  max-width:142px;
+  padding:6px 5px;
+ }
+ .register-time-stack{gap:5px}
+ .register-time-line{
+  grid-template-columns:40px minmax(0,1fr);
+  gap:4px;
+ }
+ .register-time-line>small{font-size:8px}
+ .register-date{font-size:9px}
+ .register-time-value strong{font-size:10px}
+ .register-time-value.register-open{font-size:9px}
+ .register-table .register-location{font-size:10px}
+ .register-table .register-equipment{font-size:10px}
+ .register-table .register-sub{font-size:9px}
+ .register-table .register-production-status{padding:2px 5px;font-size:9px}
+ .register-table .status-pill{font-size:9px;padding:2px 5px;white-space:normal}
+ .register-table .actions{gap:3px}
+ .register-table .actions button{
+  min-height:24px;
+  padding:3px 5px;
+  font-size:9px;
+  white-space:normal;
+ }
+ .register-table .row-flag{font-size:8px;white-space:normal}
+}
+@media(min-width:1250px) and (max-width:1450px){
+ .register-table{font-size:9.5px}
+ .register-table th:nth-child(2){width:132px}
+ .register-table th:nth-child(3){width:105px}
+ .register-table th:nth-child(4){width:125px}
+ .register-table th:nth-child(5){width:135px}
+ .register-table th:nth-child(6){width:140px}
+ .register-table th:nth-child(10){width:105px}
+ .register-table th:nth-child(12){width:105px}
+ .register-table td.register-time-cell{width:132px;min-width:132px;max-width:132px}
+}
