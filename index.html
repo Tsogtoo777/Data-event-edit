@@ -477,7 +477,7 @@ function renderResults(){const rows=filteredRows();const shown=rows.slice(0,300)
  html+=shown.map(r=>currentTab==='events'?eventCard(r):productionCard(r)).join('');
  if(rows.length>300)html+='<p class="subtle">Эхний 300 мөрийг харууллаа. Хайлтаа нарийсгана уу.</p>';
  $('results').innerHTML=html;}
-function eventCard(r){const ended=r.end_time?fmtDate(r.end_time):'Одоог хүртэл (нээлттэй)';return `<article class="entry"><div><strong>${esc(eqName(r.equipment_id))} · ${esc(r.status||'Төлөвгүй')}</strong><div class="meta">Эхэлсэн: ${esc(fmtDate(r.start_time))} · Дууссан: ${esc(ended)}</div><div class="meta">Оператор: ${esc(r.operator_name||'—')} · SMU: ${esc(r.smu??'—')} · KM: ${esc(r.km??'—')}</div>${r.comment?`<div class="meta">Тайлбар: ${esc(r.comment)}</div>`:''}<span class="badge">ID: ${esc(r.id??'ID алга')}</span></div><div class="actions"><button data-edit="event" data-id="${esc(r.id)}" ${r.id==null?'disabled':''}>Засах</button>${r.end_time?`<button type="button" data-add-gap="${esc(r.id)}">Дараах завсарт нэмэх</button>`:""}</div></article>`;}
+function eventCard(r){const ended=r.end_time?fmtDate(r.end_time):'Одоог хүртэл (нээлттэй)';return `<article class="entry"><div><strong>${esc(eqName(r.equipment_id))} · ${esc(r.status||'Төлөвгүй')}</strong><div class="meta">Эхэлсэн: ${esc(fmtDate(r.start_time))} · Дууссан: ${esc(ended)}</div><div class="meta">Оператор: ${esc(r.operator_name||'—')} · SMU: ${esc(r.smu??'—')} · KM: ${esc(r.km??'—')}</div>${r.comment?`<div class="meta">Тайлбар: ${esc(r.comment)}</div>`:''}<span class="badge">ID: ${esc(r.id??'ID алга')}</span></div><div class="actions"><button data-edit="event" data-id="${esc(r.id)}" ${r.id==null?'disabled':''}>Засах</button></div></article>`;}
 function productionCard(r){
  const drill=isDrillProduction(r);
  const qty=drill?`${esc(r.amount??'—')} тууш метр`:`${esc(r.amount??'—')} рейс`;
@@ -631,7 +631,7 @@ document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()
 $('filterDate').addEventListener('change',()=>{if(currentTab==='events')void loadEventWindow();else renderResults();});
 ['filterHour','filterEquipment','filterText'].forEach(id=>$(id).addEventListener(id==='filterText'?'input':'change',()=>renderResults()));$('refreshBtn').addEventListener('click',()=>loadData());
 // Historical additions only. Never shortens or updates an existing record.
-let newEventBusy=false, newEventUncertain=false, newEventGap=null;
+let newEventBusy=false, newEventUncertain=false;
 function historicalISO(value){
  if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value||''))throw Error('Огноо, цагийг бүрэн оруулна уу.');
  const iso=new Date(value+'+08:00');
@@ -685,22 +685,10 @@ async function refreshWorkLocationPreview(panel,equipmentId,startValue){
   host.innerHTML=title+'<span style="color:#ffb2a7">Байршлын түүх уншиж чадсангүй: '+esc(error?.message||String(error))+'</span>';
  }
 }
-function newEventTimes(input,gap){
- if(!gap)return {start_time:historicalISO(input.start),end_time:input.end?historicalISO(input.end):null};
- if(String(input.equipment_id)!==String(gap.equipment_id)||input.start!==historicalInput(gap.start)||input.end!==historicalInput(gap.end))throw Error('Завсрын техник/цаг өөрчлөгдсөн байна. Завсраа дахин сонгоно уу.');
- return {start_time:gap.start,end_time:gap.end};
-}
-async function verifyGapAnchors(gap){
- if(!gap)return;
- const {data,error}=await sb.from('equipment_events').select('id,equipment_id,start_time,end_time').in('id',[gap.previous_id,gap.next_id]);
- if(error)throw Error('Завсрын хилийг дахин шалгаж чадсангүй: '+error.message);
- const previous=data?.find(x=>String(x.id)===String(gap.previous_id)),next=data?.find(x=>String(x.id)===String(gap.next_id));
- if(!previous||!next||String(previous.equipment_id)!==String(gap.equipment_id)||String(next.equipment_id)!==String(gap.equipment_id)||Date.parse(previous.end_time)!==Date.parse(gap.start)||Date.parse(next.start_time)!==Date.parse(gap.end))throw Error('Хөрш бүртгэлийн цаг өөрчлөгдсөн байна. Завсраа дахин сонгоно уу.');
-}
 function validateNewEvent(input,now=Date.now()){
  if(!equipment.some(x=>String(x.id)===String(input.equipment_id)))throw Error('Техникээ сонгоно уу.');
  if(!statusNames.includes(input.status))throw Error('Жагсаалтаас төлөвөө сонгоно уу.');
- const {start_time,end_time}=newEventTimes(input,newEventGap);
+ const start_time=historicalISO(input.start),end_time=input.end?historicalISO(input.end):null;
  if(end_time&&Date.parse(end_time)<=Date.parse(start_time))throw Error('Дуусах цаг эхлэх цагаас хойш байх ёстой.');
  if(Date.parse(start_time)>now)throw Error('Эхлэх цаг ирээдүйд байж болохгүй.');
  if(end_time&&Date.parse(end_time)>now)throw Error('Дуусах цаг ирээдүйд байж болохгүй.');
@@ -718,7 +706,6 @@ function showNewEvent(defaults={}){
  if(!canUse())return tell('Нэвтрэх эрхээ шалгана уу.',true);
  if(newEventUncertain)return tell('Өмнөх нэмэх хүсэлтийн үр дүн тодорхойгүй. Бүртгэлийг шалгаж байж хуудсыг дахин нээнэ үү.',true);
  closeEditor();
- newEventGap=defaults.gap||null;
  const id=defaults.equipment_id??$('filterEquipment').value;
  $('newEventPanel').innerHTML=`<div class="editor-head editor-dialog-head">
   <div class="editor-heading-copy"><span class="editor-kicker">ШИНЭ ҮЙЛ ЯВДЛЫН БҮРТГЭЛ</span><h2>Шинэ төлөв нэмэх</h2><p>Шинэ бүртгэлийг хадгалахын өмнө давхцал болон цагийн заагийг шалгана.</p></div>
@@ -728,17 +715,16 @@ function showNewEvent(defaults={}){
   <section class="editor-section">
    <div class="editor-section-head"><span class="editor-step">01</span><div><h3>Техник ба төлөв</h3><p>Бүртгэл аль техник, ямар төлөвт хамаарахыг сонгоно.</p></div></div>
    <div class="formrow editor-grid">
-    <label>Техник<select id="nEquipment" ${newEventGap?"disabled":""} required><option value="">Техник сонгох</option>${equipment.map(x=>`<option value="${esc(x.id)}" title="${esc(x.name)}"${String(x.id)===String(id)?' selected':''}>${esc(equipmentShortName(x.name))}</option>`).join('')}</select></label>
+    <label>Техник<select id="nEquipment"  required><option value="">Техник сонгох</option>${equipment.map(x=>`<option value="${esc(x.id)}" title="${esc(x.name)}"${String(x.id)===String(id)?' selected':''}>${esc(equipmentShortName(x.name))}</option>`).join('')}</select></label>
     <label>Төлөв хайх<input id="nStatusSearch" type="search" placeholder="Төлөвийн нэрээр хайх..." autocomplete="off"><select id="nStatus" required><option value="">Төлөв сонгох</option>${opts(statusNames,'')}</select><small id="nStatusCount" class="field-help">${statusNames.length} төлөв байна</small></label>
    </div>
   </section>
   <section class="editor-section">
    <div class="editor-section-head"><span class="editor-step">02</span><div><h3>Хугацаа</h3><p>Бүх цаг Улаанбаатарын цагаар.</p></div></div>
    <div class="formrow editor-grid">
-    <label>Эхэлсэн цаг<input id="nStart" type="datetime-local" step="60" ${newEventGap?"readonly":""} value="${esc(historicalInput(defaults.start))}" required></label>
-    <label>Дууссан цаг · заавал биш<input id="nEnd" type="datetime-local" step="60" ${newEventGap?"readonly":""} value="${esc(historicalInput(defaults.end))}"><small class="field-help">Хоосон бол дараагийн төлөвийн эхлэлээр хаана. Дараагийн төлөвгүй бол нээлттэй үлдэнэ.</small></label>
+    <label>Эхэлсэн цаг<input id="nStart" type="datetime-local" step="60" value="${esc(historicalInput(defaults.start))}" required></label>
+    <label>Дууссан цаг · заавал биш<input id="nEnd" type="datetime-local" step="60" value="${esc(historicalInput(defaults.end))}"><small class="field-help">Хоосон бол дараагийн төлөвийн эхлэлээр хаана. Дараагийн төлөвгүй бол нээлттэй үлдэнэ.</small></label>
    </div>
-   ${newEventGap?'<p class="editor-inline-note">Сонгосон завсрын эхлэл, төгсгөлийн цаг хөрш бүртгэлтэй секундээр яг таарна.</p>':''}
   </section>
   <section class="editor-section">
    <div class="editor-section-head"><span class="editor-step">03</span><div><h3>Оператор ба хэмжүүр</h3><p>Мэдээлэл байхгүй бол хэмжүүрийг хоосон үлдээж болно.</p></div></div>
@@ -768,24 +754,8 @@ async function getNewEventConflict(payload){
  if(error)throw Error('Серверээс давхцлыг шалгаж чадсангүй: '+error.message);
  return data?.[0]||null;
 }
-async function addAfterEvent(id){
- try{
-  if(!canUse())throw Error('Нэвтэрнэ үү.');
-  const {data:row,error:rowError}=await sb.from('equipment_events').select('*').eq('id',id).single();
-  if(rowError)throw rowError;
-  if(!row?.end_time)throw Error('Энэ мөр дуусах цаггүй байна.');
-  const {data,error}=await sb.from('equipment_events').select('id,start_time')
-   .eq('equipment_id',row.equipment_id).gte('start_time',row.end_time).order('start_time',{ascending:true}).limit(1);
-  if(error)throw error;
-  const next=data?.[0];if(!next)throw Error('Дараагийн төлөв олдсонгүй. “Төлөв нэмэх”-ээр хугацааг гараар сонгоно уу.');
-  if(Date.parse(next.start_time)<=Date.parse(row.end_time))throw Error('Энэ мөрийн дараа хугацааны завсар алга.');
-  const start=row.end_time,end=next.start_time;
-  showNewEvent({equipment_id:row.equipment_id,start,end,operator:row.operator_name,gap:{equipment_id:row.equipment_id,start,end,previous_id:row.id,next_id:next.id}});
- }catch(e){tell(e.message||String(e),true);}
-}
 document.addEventListener('click',e=>{
  if(e.target.closest('#addEventButton'))showNewEvent();
- const gap=e.target.closest('[data-add-gap]');if(gap)addAfterEvent(gap.dataset.addGap);
  if(e.target.closest('#closeNewEvent,#cancelNewEvent')&&!newEventBusy)$('newEventPanel').classList.add('hidden');
 });
 $('newEventPanel').addEventListener('change',e=>{
@@ -803,13 +773,11 @@ $('newEventPanel').addEventListener('submit',async e=>{
  try{
   if(!canUse())throw Error('Нэвтрэх эрхээ шалгана уу.');
   const payload=validateNewEvent({equipment_id:$('nEquipment').value,status:$('nStatus').value,start:$('nStart').value,end:$('nEnd').value,operator:$('nOperator').value,comment:'',smu:$('nSmu').value,km:$('nKm').value});
-  await verifyGapAnchors(newEventGap);
   let conflict=await getNewEventConflict(payload);
   if(conflict)throw Error('ID '+conflict.id+' бүртгэлтэй давхцаж байна. Хуучин мөрийг өөрчилсөнгүй.');
   const minutes=(Date.parse(payload.end_time)-Date.parse(payload.start_time))/60000;
-  if(!await AppDialog.confirm(eqName(payload.equipment_id)+'\n'+payload.status+'\n'+historicalInput(payload.start_time).replace('T',' ')+' – '+historicalInput(payload.end_time).replace('T',' ')+' (UTC+8)\n'+minutes.toFixed(3)+' минут'+(newEventGap?' (хөрш цагтай секундээр яг залгана)':'')+'\nОператор: '+(payload.operator_name||'—')+'\n\nШИНЭ бүртгэл нэмэх үү?'))return;
+  if(!await AppDialog.confirm(eqName(payload.equipment_id)+'\n'+payload.status+'\n'+historicalInput(payload.start_time).replace('T',' ')+' – '+historicalInput(payload.end_time).replace('T',' ')+' (UTC+8)\n'+minutes.toFixed(3)+' минут\nОператор: '+(payload.operator_name||'—')+'\n\nШИНЭ бүртгэл нэмэх үү?'))return;
   // Recheck after the confirmation. Database constraints remain authoritative.
-  await verifyGapAnchors(newEventGap);
   conflict=await getNewEventConflict(payload);if(conflict)throw Error('Шалгах хооронд ID '+conflict.id+' бүртгэл нэмэгдсэн байна. Хадгалсангүй.');
   insertAttempted=true;
   const {data,error}=await sb.from('equipment_events').insert(payload).select('id').single();
@@ -1096,8 +1064,7 @@ function rowHTML(row,flags){
   :'';
  const warning=(flags||[]).map(f=>'<span class="row-flag '+esc(f.kind)+'">'+esc(f.text)+'</span>').join('');
  const actions='<div class="actions"><button type="button" data-edit="'+kind+'" data-id="'+rowId+'">Засах</button>'+
-  '<button type="button" data-audit-row="'+rowId+'" data-audit-table="'+(isProduction?'production_logs':'equipment_events')+'">Түүх</button>'+
-  (!isProduction&&row.end_time?'<button type="button" data-add-gap="'+rowId+'">Завсар нөхөх</button>':'')+'</div>';
+  '<button type="button" data-audit-row="'+rowId+'" data-audit-table="'+(isProduction?'production_logs':'equipment_events')+'">Түүх</button></div>';
  const attributes=isProduction?'data-production-row="'+rowId+'"':'data-event-row="'+rowId+'"';
  return '<tr '+attributes+' tabindex="0" class="'+(!isProduction&&String(selectedId)===rawId?'desktop-selected':'')+'" aria-label="'+esc(equipmentName+' · '+status+' · '+timeText+' · Засах')+'">'+
   '<td class="number">'+rowId+'</td><td class="register-time-cell">'+timeHtml+'</td><td class="operator" title="'+esc(operator)+'">'+esc(operator)+'</td>'+
@@ -1219,7 +1186,7 @@ panel.addEventListener('submit',async e=>{
  if(e.target.id!=='newEventForm')return;e.preventDefault();e.stopImmediatePropagation();
  if(busy||active)return;
  const button=$('saveNewEvent');button.disabled=true;hideError('newEventError');
- try{const event=validateNewEvent({equipment_id:$('nEquipment').value,status:$('nStatus').value,start:$('nStart').value,end:$('nEnd').value,operator:$('nOperator').value,comment:'',smu:$('nSmu').value,km:$('nKm').value});await verifyGapAnchors(newEventGap);await preview('insert',{event,reason:''});}
+ try{const event=validateNewEvent({equipment_id:$('nEquipment').value,status:$('nStatus').value,start:$('nStart').value,end:$('nEnd').value,operator:$('nOperator').value,comment:'',smu:$('nSmu').value,km:$('nKm').value});await preview('insert',{event,reason:''});}
  catch(err){showError('newEventError',err.message||'Шалгалт амжилтгүй.');}finally{button.disabled=false;}
 },true);
 document.addEventListener('click',async e=>{const button=e.target.closest('[data-cancel-e2]');if(!button)return;e.preventDefault();if(busy||active)return;button.disabled=true;try{await preview('cancel',{id:button.dataset.cancelE2,reason:''});}catch(err){tell(err.message||'Цуцлах шалгалт амжилтгүй.',true);}finally{button.disabled=false;}});
