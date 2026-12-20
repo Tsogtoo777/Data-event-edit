@@ -328,7 +328,7 @@ function loadEventWindow(force=false){
     sb.from('equipment_block_assignments').select('id,equipment_id,block_code,level_name,started_at,ended_at,location_id')
      .lt('started_at',new Date(hi).toISOString())
      .or('ended_at.is.null,ended_at.gt.'+new Date(lo).toISOString())
-     .order('started_at',{ascending:true}).limit(5000)
+     .order('started_at',{ascending:false}).limit(5000)
    ]);
    if(!valid())return false;
    if(locationResult.error){eventLocationAssignments=[];locationAssignmentLoadError=locationResult.error.message||String(locationResult.error);}
@@ -1026,7 +1026,7 @@ function fillGroup(details,more=false){
  body.innerHTML='<div class="desktop-table-wrap register-table-wrap"><table class="event-table register-table"><thead><tr>'+
  '<th>Row</th><th>Event Time · UTC+8</th><th>Primary Operator</th><th>Primary Equipment</th><th>Primary Status</th>'+
  '<th>Assigned Location</th><th>Measure Value</th><th>Measure Code</th><th>Movement Material</th><th>Event Type</th><th>Assigned Material</th><th>Үйлдэл</th>'+
- '</tr></thead><tbody>'+rows.slice(0,count).map(row=>rowHTML(row,analysis.get(String(row.id)))).join('')+'</tbody></table></div>'+
+ '</tr></thead><tbody>'+rows.slice(0,count).map(row=>rowHTML(row,row.__viewKind==='event'?(analysis.get(String(row.id))||[]):[])).join('')+'</tbody></table></div>'+
  (count<rows.length?'<div class="group-more"><button type="button" data-group-more="'+esc(key)+'">Дараах 100 мөр · '+count+' / '+rows.length+'</button></div>':'');
 }
 renderResults=function(){
