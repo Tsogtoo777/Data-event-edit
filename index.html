@@ -335,7 +335,7 @@ function loadEventWindow(force=false){
  })();
  return request.promise;
 }
-let currentUser = null, currentTab = "events", equipment = [], statusNames = [], events = [], production = [], editing = null, toastTimer = null;
+let currentUser = null, currentTab = "events", equipment = [], statusNames = [], events = [], production = [], editing = null, toastTimer = null, workLocations = [], workLocationReadError = null, locationPreviewTokens = {edit:0,new:0};
 const $ = id => document.getElementById(id);
 function esc(v){return String(v ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function tell(msg, isError=false){const el=$("toast");el.textContent=msg;el.classList.toggle("err",isError);el.style.display="block";clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.style.display="none",4200);}
@@ -415,14 +415,16 @@ async function acceptSession(session){const user=session.user;if(!canEditUser(us
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();hideError('loginError');const btn=$('loginBtn');btn.disabled=true;btn.textContent='Нэвтэрч байна…';try{const {data,error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)throw error;await acceptSession(data.session);}catch(err){showError('loginError',err.message||String(err));}finally{btn.disabled=false;btn.textContent='Нэвтрэх';}});
 $('logoutBtn').addEventListener('click',async()=>{await sb.auth.signOut();showLogin();});
 async function loadData(){const ticket=++viewLoad,user=currentUser;hideError('loadError');$('results').innerHTML='<p class="subtle">Өгөгдөл ачаалж байна…</p>';try{
- const [eqR,stR,prR]=await Promise.all([
+ const [eqR,stR,prR,wlR]=await Promise.all([
   sb.from('equipment').select('*').order('name'),
   sb.from('status_types').select('name').order('id'),
-  sb.from('production_logs').select('*').order('created_at',{ascending:false}).limit(2000)
+  sb.from('production_logs').select('*').order('created_at',{ascending:false}).limit(2000),
+  sb.from('work_locations').select('id,location_name,block_code,level_name')
  ]);
  if(ticket!==viewLoad||currentUser!==user)return;
  if(eqR.error)throw new Error('equipment унших алдаа: '+eqR.error.message);
- equipment=eqR.data||[];statusNames=[...new Set([...((stR.data||[]).map(x=>x.name).filter(name=>typeof name==='string' && (name.trim().endsWith('| ЭЦС') || name.trim()==='IT Сүлжээний асуудал'))),PRODUCTIVE_STATUS])];
+ equipment=eqR.data||[];workLocations=wlR.error?[]:(wlR.data||[]);workLocationReadError=wlR.error?.message||null;
+ statusNames=[...new Set([...((stR.data||[]).map(x=>x.name).filter(name=>typeof name==='string' && (name.trim().endsWith('| ЭЦС') || name.trim()==='IT Сүлжээний асуудал'))),PRODUCTIVE_STATUS])];
  const fails=[];if(prR.error)fails.push('Бүтээлийн хүснэгт: '+prR.error.message);
  production=prR.data||[];
  if(fails.length)showError('loadError',fails.join('\n')+'\nRLS SELECT policy болон хүснэгтийн нэрийг шалгана уу.');
@@ -460,8 +462,8 @@ function productionCard(r){
  return `<article class="entry"><div><strong>${esc(eqName(r.equipment_id))} · ${qty}</strong><div class="meta">Огноо: ${esc(r.production_date||'—')} · Цаг: ${esc(r.hour_slot==null?'—':String(r.hour_slot).padStart(2,'0')+':00')}</div><div class="meta">${detail}</div><div class="meta">Бүтээлд хадгалсан Блок / Түвшин: ${esc(r.block_code||'Бүртгэлгүй')} / ${esc(r.level_name||'Бүртгэлгүй')}</div>${r.comment?`<div class="meta">Тайлбар: ${esc(r.comment)}</div>`:''}<span class="badge">ID: ${esc(r.id??'ID алга')}</span></div><div class="actions"><button data-edit="production" data-id="${esc(r.id)}" ${r.id==null?'disabled':''}>Засах</button></div></article>`;
 }
 function findCurrent(type,id){const arr=type==='event'?events:production;return arr.find(r=>String(r.id)===String(id));}
-function startEdit(type,id){const r=findCurrent(type,id);if(!r)return tell('Засах мөр олдсонгүй. Дахин шинэчилнэ үү.',true);if(type==='production'&&!productionEquipmentKind(equipment.find(e=>String(e.id)===String(r.equipment_id))))return tell('Бүтээл засах хэсэг зөвхөн БелАЗ болон Өрөмд зориулагдсан.',true);editing={type,row:r};type==='event'?renderEventEditor(r):renderProductionEditor(r);if(type==='event'){refreshOperatorRequirement();filterEditStatuses();previewEditContinuity();}$('editor').classList.remove('hidden');$('editor').scrollIntoView({behavior:'smooth',block:'start'});}
-function renderEventEditor(r){const states=statusNames;$('editor').innerHTML=`<div class="editor-head"><h2 style="margin:0;color:var(--orange)">Төлөв засах · ID ${esc(r.id)}</h2><button data-cancel-edit>Хаах</button></div><p class="subtle">Техник өөрчлөхгүй. Эхлэл/төгсгөлийн цаг, төлөв болон бусад мэдээллийг шалгана уу.</p><form id="editEventForm"><div class="formrow"><label>Техник<input value="${esc(eqName(r.equipment_id))}" disabled></label><label>Төлөв<input id="eStatusSearch" type="search" placeholder="Төлөвийн нэрээр хайх..." autocomplete="off"><select id="eStatus" required>${opts(states,r.status)}</select><span id="eStatusCount" class="subtle"></span></label><label>Эхэлсэн цаг<input id="eStart" type="datetime-local" value="${esc(historicalInput(r.start_time))}" required></label><label>Дууссан цаг<input id="eEnd" type="datetime-local" value="${esc(historicalInput(r.end_time))}"><span class="subtle">Дараагийн төлөв байвал цагийг автоматаар залгана; байхгүй үед хоосон орхивол нээлттэй.</span></label><label>Оператор (заавал биш)${editOperatorField('eOperator',r.equipment_id,r.operator_name||'')}<span id="eOperatorHint" class="subtle"></span></label><label>SMU / мотоцаг<input id="eSmu" type="number" min="0" step="0.1" value="${esc(r.smu??'')}"></label><label>KM<input id="eKm" type="number" min="0" step="0.1" value="${esc(r.km??'')}"></label></div><label>Тайлбар<textarea id="eComment">${esc(r.comment||'')}</textarea></label><div class="actions"><button class="primary" type="submit" id="saveEditBtn">Өөрчлөлт хадгалах</button><button type="button" data-cancel-edit>Болих</button></div></form>`;}
+function startEdit(type,id){const r=findCurrent(type,id);if(!r)return tell('Засах мөр олдсонгүй. Дахин шинэчилнэ үү.',true);if(type==='production'&&!productionEquipmentKind(equipment.find(e=>String(e.id)===String(r.equipment_id))))return tell('Бүтээл засах хэсэг зөвхөн БелАЗ болон Өрөмд зориулагдсан.',true);editing={type,row:r};type==='event'?renderEventEditor(r):renderProductionEditor(r);if(type==='event'){refreshOperatorRequirement();filterEditStatuses();previewEditContinuity();refreshWorkLocationPreview('edit',r.equipment_id,r.start_time);}$('editor').classList.remove('hidden');$('editor').scrollIntoView({behavior:'smooth',block:'start'});}
+function renderEventEditor(r){const states=statusNames;$('editor').innerHTML=`<div class="editor-head"><h2 style="margin:0;color:var(--orange)">Төлөв засах · ID ${esc(r.id)}</h2><button data-cancel-edit>Хаах</button></div><p class="subtle">Техник өөрчлөхгүй. Эхлэл/төгсгөлийн цаг, төлөв болон бусад мэдээллийг шалгана уу.</p><form id="editEventForm"><div class="formrow"><label>Техник<input value="${esc(eqName(r.equipment_id))}" disabled></label><label>Төлөв<input id="eStatusSearch" type="search" placeholder="Төлөвийн нэрээр хайх..." autocomplete="off"><select id="eStatus" required>${opts(states,r.status)}</select><span id="eStatusCount" class="subtle"></span></label><label>Эхэлсэн цаг<input id="eStart" type="datetime-local" value="${esc(historicalInput(r.start_time))}" required></label><label>Дууссан цаг<input id="eEnd" type="datetime-local" value="${esc(historicalInput(r.end_time))}"><span class="subtle">Дараагийн төлөв байвал цагийг автоматаар залгана; байхгүй үед хоосон орхивол нээлттэй.</span></label><label>Оператор (заавал биш)${editOperatorField('eOperator',r.equipment_id,r.operator_name||'')}<span id="eOperatorHint" class="subtle"></span></label><label>SMU / мотоцаг<input id="eSmu" type="number" min="0" step="0.1" value="${esc(r.smu??'')}"></label><label>KM<input id="eKm" type="number" min="0" step="0.1" value="${esc(r.km??'')}"></label></div><div id="eLocationContext" class="notice" style="margin:10px 0;padding:10px 12px;border:1px solid #596879;border-radius:8px;background:#1d2630;line-height:1.5"></div><label>Тайлбар<textarea id="eComment">${esc(r.comment||'')}</textarea></label><div class="actions"><button class="primary" type="submit" id="saveEditBtn">Өөрчлөлт хадгалах</button><button type="button" data-cancel-edit>Болих</button></div></form>`;}
 function refreshOperatorRequirement(){
  const status=$('eStatus')?.value||'';
  const required=operatorRequired(status);
@@ -482,7 +484,10 @@ function filterEditStatuses(){
  refreshOperatorRequirement();
 }
 $('editor').addEventListener('input',e=>{if(e.target.id==='eStatusSearch')filterEditStatuses();});
-$('editor').addEventListener('change',e=>{if(e.target.id==='eStatus')refreshOperatorRequirement();});
+$('editor').addEventListener('change',e=>{
+ if(e.target.id==='eStatus')refreshOperatorRequirement();
+ if(e.target.id==='eStart'&&editing?.type==='event')refreshWorkLocationPreview('edit',editing.row.equipment_id,$('eStart').value);
+});
 function isDrillProduction(r){
  const e=equipment.find(x=>String(x.id)===String(r.equipment_id));
  const hint=((e?.equipment_type||'')+' '+(e?.name||'')).toLowerCase();
@@ -576,6 +581,50 @@ function historicalISO(value){
  return iso.toISOString();
 }
 function historicalInput(iso){return iso?new Date(Date.parse(iso)+8*3600000).toISOString().slice(0,16):'';}
+function workLocationInstant(value){
+ if(!value)return null;
+ if(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value))return historicalISO(value);
+ const date=new Date(value);return Number.isFinite(date.getTime())?date.toISOString():null;
+}
+async function refreshWorkLocationPreview(panel,equipmentId,startValue){
+ const targetId=panel==='edit'?'eLocationContext':'nLocationContext';
+ const host=$(targetId),token=++locationPreviewTokens[panel];
+ if(!host)return;
+ const title='<strong>Эхлэх үеийн ажлын байршил · зөвхөн харах</strong> ';
+ const instant=workLocationInstant(startValue);
+ if(!equipmentId||!instant){
+  host.innerHTML=title+'<span>Техник болон эхэлсэн цагийг сонгоно уу.</span>';
+  return;
+ }
+ host.innerHTML=title+'<span>Байршлын түүх шалгаж байна…</span>';
+ try{
+  const {data,error}=await sb.from('equipment_block_assignments')
+   .select('id,equipment_id,block_code,level_name,started_at,ended_at,location_id')
+   .eq('equipment_id',Number(equipmentId))
+   .lte('started_at',instant)
+   .or('ended_at.is.null,ended_at.gt.'+instant)
+   .order('started_at',{ascending:false}).limit(1);
+  if(error)throw error;
+  if(token!==locationPreviewTokens[panel]||!$(targetId))return;
+  const assignment=data?.[0];
+  if(!assignment){
+   host.innerHTML=title+'<span>Энэ цагт хүчинтэй байршлын түүх олдсонгүй. Одоогийн байршлыг хуучин event-д нөхөж ашиглахгүй.</span>';
+   return;
+  }
+  const location=workLocations.find(x=>String(x.id)===String(assignment.location_id));
+  const blockLevel=[assignment.block_code,assignment.level_name].filter(Boolean).join(' / ')||'Блок / түвшин бүртгэлгүй';
+  const locationName=location?.location_name||'';
+  const interval='Хүчинтэй: '+fmtDate(assignment.started_at)+' – '+(assignment.ended_at?fmtDate(assignment.ended_at):'Одоог хүртэл');
+  const missingName=assignment.location_id&&!locationName?' · Байршлын нэр лавлахад олдсонгүй':'';
+  host.innerHTML=title+'<span>'+esc(blockLevel)+(locationName?' · '+esc(locationName):'')+esc(missingName)+'<small style="display:block;opacity:.78;margin-top:3px">'+esc(interval)+'</small></span>';
+  if(workLocationReadError&&!locationName){
+   host.innerHTML+='<small style="display:block;color:#e9bd8d;margin-top:3px">Байршлын нэрийн лавлах ачаалсангүй: '+esc(workLocationReadError)+'</small>';
+  }
+ }catch(error){
+  if(token!==locationPreviewTokens[panel]||!$(targetId))return;
+  host.innerHTML=title+'<span style="color:#ffb2a7">Байршлын түүх уншиж чадсангүй: '+esc(error?.message||String(error))+'</span>';
+ }
+}
 function newEventTimes(input,gap){
  if(!gap)return {start_time:historicalISO(input.start),end_time:input.end?historicalISO(input.end):null};
  if(String(input.equipment_id)!==String(gap.equipment_id)||input.start!==historicalInput(gap.start)||input.end!==historicalInput(gap.end))throw Error('Завсрын техник/цаг өөрчлөгдсөн байна. Завсраа дахин сонгоно уу.');
@@ -620,9 +669,10 @@ function showNewEvent(defaults={}){
  <label>Дуусах цаг (UTC+8) · заавал биш<input id="nEnd" type="datetime-local" step="60" ${newEventGap?"readonly":""} value="${esc(historicalInput(defaults.end))}"><span class="subtle">Хоосон бол дараагийн төлөвийн эхлэлээр дуусна. Дараагийн төлөвгүй бол нээлттэй үлдэнэ.</span></label>
  <label>Оператор (заавал биш)${editOperatorField('nOperator',id,defaults.operator||'')}<span id="nOperatorHint" class="subtle"></span></label>
  <label>SMU<input id="nSmu" type="number" min="0" step="any"></label><label>KM<input id="nKm" type="number" min="0" step="any"></label></div>
+ <div id="nLocationContext" class="notice" style="margin:10px 0;padding:10px 12px;border:1px solid #596879;border-radius:8px;background:#1d2630;line-height:1.5"></div>
  <div id="newEventError" class="error hidden"></div>
  <div class="actions"><button id="saveNewEvent" class="primary" type="submit">Шалгаж нэмэх</button><button type="button" id="cancelNewEvent">Болих</button></div></form>`;
- $('newEventPanel').classList.remove('hidden');$('newEventPanel').scrollIntoView({behavior:'smooth',block:'start'});refreshNewOperator();
+ $('newEventPanel').classList.remove('hidden');$('newEventPanel').scrollIntoView({behavior:'smooth',block:'start'});refreshNewOperator();refreshWorkLocationPreview('new',$('nEquipment').value,$('nStart').value);
 }
 function refreshNewOperator(){const input=$('nOperator');if(!input)return;input.required=false;$('nOperatorHint').textContent='Заавал биш. Хоосон хадгалаад дараа нь «Засах» хэсгээс операторын нэр нэмж болно.';}
 async function getNewEventConflict(payload){
@@ -652,7 +702,10 @@ document.addEventListener('click',e=>{
  const gap=e.target.closest('[data-add-gap]');if(gap)addAfterEvent(gap.dataset.addGap);
  if(e.target.closest('#closeNewEvent,#cancelNewEvent')&&!newEventBusy)$('newEventPanel').classList.add('hidden');
 });
-$('newEventPanel').addEventListener('change',e=>{if(e.target.id==='nStatus')refreshNewOperator();});
+$('newEventPanel').addEventListener('change',e=>{
+ if(e.target.id==='nStatus')refreshNewOperator();
+ if(e.target.id==='nEquipment'||e.target.id==='nStart')refreshWorkLocationPreview('new',$('nEquipment').value,$('nStart').value);
+});
 $('newEventPanel').addEventListener('input',e=>{
  if(e.target.id!=='nStatusSearch')return;
  const selected=$('nStatus').value,q=e.target.value.trim().toLocaleLowerCase();
@@ -760,7 +813,9 @@ async function saveContinuousEvent(row,payload,next,approval){
  if(error)throw error;
  if(!data)throw Error('Энэ мөр өөрчлөгдсөн эсвэл засах эрх хүрэхгүй байна. Жагсаалтаа шинэчлээд дахин шалгана уу.');
 }
-$('editor').addEventListener('change',e=>{if(e.target.id==='eStart')previewEditContinuity();});
+$('editor').addEventListener('change',e=>{
+ if(e.target.id==='eStart'){previewEditContinuity();if(editing?.type==='event')refreshWorkLocationPreview('edit',editing.row.equipment_id,$('eStart').value);}
+});
 
 // DATA review links only read the target; saving still requires the existing Save action.
 const reviewParams=new URLSearchParams(location.search);
