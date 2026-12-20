@@ -127,3 +127,30 @@ button.primary:hover:not(:disabled),.primary:hover:not(:disabled){background:#ff
  .register-table-wrap{max-width:calc(100vw - 36px)}
  .register-table{min-width:1540px}
 }
+
+@media(max-width:760px){
+ .register-table-wrap{max-width:calc(100vw - 36px);overflow-x:auto}
+ .register-table{display:table!important;min-width:1540px}
+ .register-table thead{display:table-header-group!important}
+ .register-table tbody{display:table-row-group!important}
+ .register-table tr[data-event-row],.register-table tr[data-production-row]{
+  display:table-row!important;
+  border:0!important;
+  border-radius:0!important;
+  padding:0!important;
+  box-shadow:none;
+ }
+ .register-table tr[data-event-row]>td,.register-table tr[data-production-row]>td{
+  display:table-cell!important;
+  max-width:none!important;
+  padding:8px 9px!important;
+  border-bottom:1px solid #465462!important;
+  border-right:1px solid #35414d!important;
+  white-space:normal!important;
+  text-align:left!important;
+ }
+ .register-table tr[data-event-row]>td::before,.register-table tr[data-production-row]>td::before{
+  display:none!important;
+  content:none!important;
+ }
+}
