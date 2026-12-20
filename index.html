@@ -1069,8 +1069,7 @@ function rowHTML(row,flags){
   :'';
  const warning=(flags||[]).map(f=>'<span class="row-flag '+esc(f.kind)+'">'+esc(f.text)+'</span>').join('');
  const actions='<div class="actions"><button type="button" data-edit="'+kind+'" data-id="'+rowId+'">Засах</button>'+
-  '<button type="button" data-audit-row="'+rowId+'" data-audit-table="'+(isProduction?'production_logs':'equipment_events')+'">Түүх</button>'+
-  +'</div>';
+  '<button type="button" data-audit-row="'+rowId+'" data-audit-table="'+(isProduction?'production_logs':'equipment_events')+'">Түүх</button></div>';
  const attributes=isProduction?'data-production-row="'+rowId+'"':'data-event-row="'+rowId+'"';
  return '<tr '+attributes+' tabindex="0" class="'+(!isProduction&&String(selectedId)===rawId?'desktop-selected':'')+'" aria-label="'+esc(equipmentName+' · '+status+' · '+timeText+' · Засах')+'">'+
   '<td class="number">'+rowId+'</td><td class="register-time-cell">'+timeHtml+'</td><td class="operator" title="'+esc(operator)+'">'+esc(operator)+'</td>'+
