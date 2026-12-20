@@ -151,7 +151,7 @@ table{border-collapse:collapse;font-variant-numeric:tabular-nums}table th,table 
  .event-table .status-pill{padding:6px 9px}
 }
 </style>
-<link rel="stylesheet" href="/ui-polish-v5.css?v=20261220-fit-table1">
+<link rel="stylesheet" href="/ui-polish-v5.css?v=20261220-mn1">
 </head>
 <body>
 <header><div><h1>⛏ ТЕХНИКИЙН БҮРТГЭЛ</h1><small>Төлөв, бүтээл засварлах · Компьютерийн бүртгэлийн хүснэгт</small></div><div class="actions"><span id="who" class="subtle"></span><button id="logoutBtn" class="hidden">Гарах</button></div></header>
@@ -1415,7 +1415,7 @@ function show(kind,message,options){options=options||{};return new Promise(resol
  if(active)finish(null);
  const overlay=document.createElement('div');overlay.className='app-dialog-overlay is-open';
  const panel=document.createElement('section');panel.className='app-dialog-panel';panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-labelledby','appDialogTitle');
- panel.innerHTML='<div class="app-dialog-mark"><span></span></div><div class="app-dialog-kicker">DATA EVENT EDIT · БАТАЛГААЖУУЛАЛТ</div><h2 id="appDialogTitle"></h2><div class="app-dialog-message"></div><div class="app-dialog-field" hidden><label></label><textarea rows="3"></textarea><small class="app-dialog-error" aria-live="polite"></small></div><div class="app-dialog-actions"><button type="button" class="app-dialog-cancel"></button><button type="button" class="app-dialog-primary"></button></div>';
+ panel.innerHTML='<div class="app-dialog-mark"><span></span></div><div class="app-dialog-kicker">ТЕХНИКИЙН БҮРТГЭЛ · БАТАЛГААЖУУЛАЛТ</div><h2 id="appDialogTitle"></h2><div class="app-dialog-message"></div><div class="app-dialog-field" hidden><label></label><textarea rows="3"></textarea><small class="app-dialog-error" aria-live="polite"></small></div><div class="app-dialog-actions"><button type="button" class="app-dialog-cancel"></button><button type="button" class="app-dialog-primary"></button></div>';
  overlay.append(panel);document.body.append(overlay);document.body.classList.add('app-dialog-active');
  panel.querySelector('h2').textContent=options.title||(kind==='prompt'?'Шалтгаан оруулах':kind==='alert'?'Мэдэгдэл':'Үйлдлийг баталгаажуулах');
  panel.querySelector('.app-dialog-message').textContent=String(message??'');
