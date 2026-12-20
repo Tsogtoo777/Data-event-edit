@@ -394,3 +394,50 @@ button.primary:hover:not(:disabled),.primary:hover:not(:disabled){background:#ff
 @media(min-width:761px) and (max-width:1249px){
  #editor:not(.hidden),#newEventPanel:not(.hidden){width:auto;max-height:none;overflow:visible}
 }
+
+
+/* E5.1: compact desktop editor */
+@media(min-width:1250px){
+ #editor:not(.hidden),#newEventPanel:not(.hidden){
+  width:min(560px,calc(100vw - 32px));
+  right:16px;
+  top:78px;
+  max-height:calc(100dvh - 92px);
+  padding:14px;
+ }
+ #appView:has(>#editor:not(.hidden)) #results,
+ #appView:has(>#newEventPanel:not(.hidden)) #results{
+  margin-right:584px;
+ }
+ .editor-dialog-head{gap:10px;padding-bottom:10px;margin-bottom:10px}
+ .editor-heading-copy h2{font-size:18px!important}
+ .editor-heading-copy p{font-size:11px}
+ .editor-form{gap:8px}
+ .editor-section{padding:10px 11px 11px}
+ .editor-section-head{gap:8px;margin-bottom:8px}
+ .editor-step{width:25px;height:25px;flex-basis:25px;font-size:10px}
+ .editor-section-head h3{font-size:12px}
+ .editor-section-head p{font-size:10px}
+ .editor-form .formrow.editor-grid{gap:8px 10px}
+ .editor-form label{font-size:11px}
+ .editor-form input,.editor-form select,.editor-form textarea{
+  min-height:36px;
+  margin-top:4px;
+  padding:7px 9px;
+  font-size:12px;
+ }
+ .editor-form [data-edit-operator-box]{gap:5px}
+ .editor-form [data-edit-operator-box] button{min-height:30px;padding:5px 9px}
+ .field-help{font-size:10px;margin-top:3px}
+ .editor-location{padding:8px 10px;font-size:11px;line-height:1.45}
+ .editor-location strong{font-size:11px}
+ .editor-form textarea{min-height:60px}
+ .editor-inline-note{margin-top:7px;padding:6px 8px}
+ .editor-actions{
+  bottom:-14px;
+  margin:0 -14px -14px;
+  padding:10px 14px 12px;
+  gap:6px;
+ }
+ .editor-actions button{min-height:36px;padding:7px 11px;font-size:11px}
+}
