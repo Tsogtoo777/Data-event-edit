@@ -471,14 +471,53 @@ function productionCard(r){
 }
 function findCurrent(type,id){const arr=type==='event'?events:production;return arr.find(r=>String(r.id)===String(id));}
 function startEdit(type,id){const r=findCurrent(type,id);if(!r)return tell('Засах мөр олдсонгүй. Дахин шинэчилнэ үү.',true);if(type==='production'&&!productionEquipmentKind(equipment.find(e=>String(e.id)===String(r.equipment_id))))return tell('Бүтээл засах хэсэг зөвхөн БелАЗ болон Өрөмд зориулагдсан.',true);editing={type,row:r};type==='event'?renderEventEditor(r):renderProductionEditor(r);if(type==='event'){refreshOperatorRequirement();filterEditStatuses();previewEditContinuity();refreshWorkLocationPreview('edit',r.equipment_id,r.start_time);}$('editor').classList.remove('hidden');$('editor').scrollIntoView({behavior:'smooth',block:'start'});}
-function renderEventEditor(r){const states=statusNames;$('editor').innerHTML=`<div class="editor-head"><h2 style="margin:0;color:var(--orange)">Төлөв засах · ID ${esc(r.id)}</h2><button data-cancel-edit>Хаах</button></div><p class="subtle">Техник өөрчлөхгүй. Эхлэл/төгсгөлийн цаг, төлөв болон бусад мэдээллийг шалгана уу.</p><form id="editEventForm"><div class="formrow"><label>Техник<input value="${esc(eqName(r.equipment_id))}" disabled></label><label>Төлөв<input id="eStatusSearch" type="search" placeholder="Төлөвийн нэрээр хайх..." autocomplete="off"><select id="eStatus" required>${opts(states,r.status)}</select><span id="eStatusCount" class="subtle"></span></label><label>Эхэлсэн цаг<input id="eStart" type="datetime-local" value="${esc(historicalInput(r.start_time))}" required></label><label>Дууссан цаг<input id="eEnd" type="datetime-local" value="${esc(historicalInput(r.end_time))}"><span class="subtle">Дараагийн төлөв байвал цагийг автоматаар залгана; байхгүй үед хоосон орхивол нээлттэй.</span></label><label>Оператор (заавал биш)${editOperatorField('eOperator',r.equipment_id,r.operator_name||'')}<span id="eOperatorHint" class="subtle"></span></label><label>SMU / мотоцаг<input id="eSmu" type="number" min="0" step="0.1" value="${esc(r.smu??'')}"></label><label>KM<input id="eKm" type="number" min="0" step="0.1" value="${esc(r.km??'')}"></label></div><div id="eLocationContext" class="notice" style="margin:10px 0;padding:10px 12px;border:1px solid #596879;border-radius:8px;background:#1d2630;line-height:1.5"></div><label>Тайлбар<textarea id="eComment">${esc(r.comment||'')}</textarea></label><div class="actions"><button class="primary" type="submit" id="saveEditBtn">Өөрчлөлт хадгалах</button><button type="button" data-cancel-edit>Болих</button></div></form>`;}
+function renderEventEditor(r){
+ const states=statusNames;
+ $('editor').innerHTML=`<div class="editor-head editor-dialog-head">
+  <div class="editor-heading-copy"><span class="editor-kicker">EVENT EDITOR · ID ${esc(r.id)}</span><h2>Төлөвийн бүртгэл засах</h2><p>Техник, төлөв, цаг болон операторын мэдээллийг нэг дороос засна.</p></div>
+  <button type="button" data-cancel-edit aria-label="Хаах">Хаах</button>
+ </div>
+ <form id="editEventForm" class="editor-form">
+  <section class="editor-section">
+   <div class="editor-section-head"><span class="editor-step">01</span><div><h3>Техник ба төлөв</h3><p>Засвар хийх техникийн үйл ажиллагааг сонгоно.</p></div></div>
+   <div class="formrow editor-grid">
+    <label>Техник<input value="${esc(eqName(r.equipment_id))}" disabled></label>
+    <label>Төлөв хайх<input id="eStatusSearch" type="search" placeholder="Төлөвийн нэрээр хайх..." autocomplete="off"><select id="eStatus" required>${opts(states,r.status)}</select><small id="eStatusCount" class="field-help"></small></label>
+   </div>
+  </section>
+  <section class="editor-section">
+   <div class="editor-section-head"><span class="editor-step">02</span><div><h3>Хугацаа</h3><p>Бүх цаг Улаанбаатарын цагаар (UTC+8).</p></div></div>
+   <div class="formrow editor-grid">
+    <label>Эхэлсэн цаг<input id="eStart" type="datetime-local" value="${esc(historicalInput(r.start_time))}" required></label>
+    <label>Дууссан цаг<input id="eEnd" type="datetime-local" value="${esc(historicalInput(r.end_time))}"><small class="field-help">Дараагийн төлөвийн эхлэлтэй автоматаар залгана. Хоосон бол нээлттэй үлдэнэ.</small></label>
+   </div>
+  </section>
+  <section class="editor-section">
+   <div class="editor-section-head"><span class="editor-step">03</span><div><h3>Оператор ба хэмжүүр</h3><p>Операторыг жагсаалтаас хайж сонгоно.</p></div></div>
+   <div class="formrow editor-grid">
+    <label class="editor-field--wide">Оператор (заавал биш)${editOperatorField('eOperator',r.equipment_id,r.operator_name||'')}<small id="eOperatorHint" class="field-help"></small></label>
+    <label>SMU / мотоцаг<input id="eSmu" type="number" min="0" step="0.1" value="${esc(r.smu??'')}"></label>
+    <label>KM<input id="eKm" type="number" min="0" step="0.1" value="${esc(r.km??'')}"></label>
+   </div>
+  </section>
+  <section class="editor-section">
+   <div class="editor-section-head"><span class="editor-step">04</span><div><h3>Ажлын байршил</h3><p>Event эхэлсэн цагт хүчинтэй байсан байршлын түүх.</p></div></div>
+   <div id="eLocationContext" class="editor-location"></div>
+  </section>
+  <section class="editor-section">
+   <div class="editor-section-head"><span class="editor-step">05</span><div><h3>Тайлбар</h3><p>Шаардлагатай нэмэлт мэдээлэл.</p></div></div>
+   <label class="editor-comment">Тайлбар<textarea id="eComment" rows="3">${esc(r.comment||'')}</textarea></label>
+  </section>
+  <div class="editor-actions actions"><button class="primary" type="submit" id="saveEditBtn">Өөрчлөлт хадгалах</button><button type="button" data-cancel-edit>Болих</button><button type="button" class="danger" data-cancel-e2="${esc(r.id)}">Төлөв цуцлах</button></div>
+ </form>`;
+}
 function refreshOperatorRequirement(){
  const status=$('eStatus')?.value||'';
  const required=operatorRequired(status);
  const input=$('eOperator');
  if(!input)return;
  input.required=required;
- $('eOperatorHint').textContent='Заавал биш. «Оператор салгах» нь нэрийг хоосолно. «Өөрчлөлт хадгалах» дарж баталгаажуулна.';
+ $('eOperatorHint').textContent='Нэр эсвэл ажилтны кодоор хайж сонгоно. Хоосон үлдээж болно.';
 }
 function filterEditStatuses(){
  const select=$('eStatus'), search=$('eStatusSearch');
@@ -668,21 +707,51 @@ function showNewEvent(defaults={}){
  closeEditor();
  newEventGap=defaults.gap||null;
  const id=defaults.equipment_id??$('filterEquipment').value;
- $('newEventPanel').innerHTML=`<div class="editor-head"><h2 style="color:var(--orange)">Төлөвийн бүртгэл нэмэх</h2><button type="button" id="closeNewEvent">Хаах</button></div>
- <p class="subtle">Дутуу хугацаанд дууссан түүхэн бүртгэл нэмнэ. Бүх цаг Монголын UTC+8, дэлгэцэд минутаар харагдана. “Дараах завсарт нэмэх” үед хөрш бүртгэлийн секундтэй цагийг яг залгаж хадгална. Хуучин мөр, одоогийн төлөв, операторын оноолтыг өөрчлөхгүй.</p>
- <form id="newEventForm"><div class="formrow">
- <label>Техник<select id="nEquipment" ${newEventGap?"disabled":""} required><option value="">Сонгох</option>${equipment.map(x=>`<option value="${esc(x.id)}"${String(x.id)===String(id)?' selected':''}>${esc(x.name)}</option>`).join('')}</select></label>
- <label>Төлөв хайх<input id="nStatusSearch" type="search" placeholder="Төлөвийн нэр"><select id="nStatus" required><option value="">Сонгох</option>${opts(statusNames,'')}</select></label>
- <label>Эхэлсэн цаг (UTC+8)<input id="nStart" type="datetime-local" step="60" ${newEventGap?"readonly":""} value="${esc(historicalInput(defaults.start))}" required></label>
- <label>Дуусах цаг (UTC+8) · заавал биш<input id="nEnd" type="datetime-local" step="60" ${newEventGap?"readonly":""} value="${esc(historicalInput(defaults.end))}"><span class="subtle">Хоосон бол дараагийн төлөвийн эхлэлээр дуусна. Дараагийн төлөвгүй бол нээлттэй үлдэнэ.</span></label>
- <label>Оператор (заавал биш)${editOperatorField('nOperator',id,defaults.operator||'')}<span id="nOperatorHint" class="subtle"></span></label>
- <label>SMU<input id="nSmu" type="number" min="0" step="any"></label><label>KM<input id="nKm" type="number" min="0" step="any"></label></div>
- <div id="nLocationContext" class="notice" style="margin:10px 0;padding:10px 12px;border:1px solid #596879;border-radius:8px;background:#1d2630;line-height:1.5"></div>
- <div id="newEventError" class="error hidden"></div>
- <div class="actions"><button id="saveNewEvent" class="primary" type="submit">Шалгаж нэмэх</button><button type="button" id="cancelNewEvent">Болих</button></div></form>`;
- $('newEventPanel').classList.remove('hidden');$('newEventPanel').scrollIntoView({behavior:'smooth',block:'start'});refreshNewOperator();refreshWorkLocationPreview('new',$('nEquipment').value,$('nStart').value);
+ $('newEventPanel').innerHTML=`<div class="editor-head editor-dialog-head">
+  <div class="editor-heading-copy"><span class="editor-kicker">EVENT EDITOR · NEW RECORD</span><h2>Шинэ төлөв нэмэх</h2><p>Шинэ бүртгэлийг хадгалахын өмнө давхцал болон цагийн заагийг шалгана.</p></div>
+  <button type="button" id="closeNewEvent" aria-label="Хаах">Хаах</button>
+ </div>
+ <form id="newEventForm" class="editor-form">
+  <section class="editor-section">
+   <div class="editor-section-head"><span class="editor-step">01</span><div><h3>Техник ба төлөв</h3><p>Бүртгэл аль техник, ямар төлөвт хамаарахыг сонгоно.</p></div></div>
+   <div class="formrow editor-grid">
+    <label>Техник<select id="nEquipment" ${newEventGap?"disabled":""} required><option value="">Техник сонгох</option>${equipment.map(x=>`<option value="${esc(x.id)}"${String(x.id)===String(id)?' selected':''}>${esc(x.name)}</option>`).join('')}</select></label>
+    <label>Төлөв хайх<input id="nStatusSearch" type="search" placeholder="Төлөвийн нэрээр хайх..." autocomplete="off"><select id="nStatus" required><option value="">Төлөв сонгох</option>${opts(statusNames,'')}</select><small id="nStatusCount" class="field-help">${statusNames.length} төлөв байна</small></label>
+   </div>
+  </section>
+  <section class="editor-section">
+   <div class="editor-section-head"><span class="editor-step">02</span><div><h3>Хугацаа</h3><p>Бүх цаг Улаанбаатарын цагаар (UTC+8).</p></div></div>
+   <div class="formrow editor-grid">
+    <label>Эхэлсэн цаг<input id="nStart" type="datetime-local" step="60" ${newEventGap?"readonly":""} value="${esc(historicalInput(defaults.start))}" required></label>
+    <label>Дууссан цаг · заавал биш<input id="nEnd" type="datetime-local" step="60" ${newEventGap?"readonly":""} value="${esc(historicalInput(defaults.end))}"><small class="field-help">Хоосон бол дараагийн төлөвийн эхлэлээр хаана. Дараагийн төлөвгүй бол нээлттэй үлдэнэ.</small></label>
+   </div>
+   ${newEventGap?'<p class="editor-inline-note">Сонгосон завсрын эхлэл, төгсгөлийн цаг хөрш бүртгэлтэй секундээр яг таарна.</p>':''}
+  </section>
+  <section class="editor-section">
+   <div class="editor-section-head"><span class="editor-step">03</span><div><h3>Оператор ба хэмжүүр</h3><p>Мэдээлэл байхгүй бол хэмжүүрийг хоосон үлдээж болно.</p></div></div>
+   <div class="formrow editor-grid">
+    <label class="editor-field--wide">Оператор (заавал биш)${editOperatorField('nOperator',id,defaults.operator||'')}<small id="nOperatorHint" class="field-help"></small></label>
+    <label>SMU / мотоцаг<input id="nSmu" type="number" min="0" step="any"></label>
+    <label>KM<input id="nKm" type="number" min="0" step="any"></label>
+   </div>
+  </section>
+  <section class="editor-section">
+   <div class="editor-section-head"><span class="editor-step">04</span><div><h3>Ажлын байршил</h3><p>Сонгосон эхлэх цагт хүчинтэй байсан байршил.</p></div></div>
+   <div id="nLocationContext" class="editor-location"></div>
+  </section>
+  <section class="editor-section">
+   <div class="editor-section-head"><span class="editor-step">05</span><div><h3>Тайлбар</h3><p>Нэмэлт тэмдэглэл (заавал биш).</p></div></div>
+   <label class="editor-comment">Тайлбар<textarea id="nComment" rows="3" placeholder="Нэмэлт мэдээлэл бичих..."></textarea></label>
+  </section>
+  <div id="newEventError" class="error hidden"></div>
+  <div class="editor-actions actions"><button id="saveNewEvent" class="primary" type="submit">Шалгаж нэмэх</button><button type="button" id="cancelNewEvent">Болих</button></div>
+ </form>`;
+ $('newEventPanel').classList.remove('hidden');
+ $('newEventPanel').scrollIntoView({behavior:'smooth',block:'start'});
+ refreshNewOperator();
+ refreshWorkLocationPreview('new',$('nEquipment').value,$('nStart').value);
 }
-function refreshNewOperator(){const input=$('nOperator');if(!input)return;input.required=false;$('nOperatorHint').textContent='Заавал биш. Хоосон хадгалаад дараа нь «Засах» хэсгээс операторын нэр нэмж болно.';}
+function refreshNewOperator(){const input=$('nOperator');if(!input)return;input.required=false;$('nOperatorHint').textContent='Нэр эсвэл ажилтны кодоор хайж сонгоно. Хоосон үлдээж болно.';}
 async function getNewEventConflict(payload){
  const {data,error}=await sb.from('equipment_events').select('id,status,start_time,end_time')
  .eq('equipment_id',payload.equipment_id).lt('start_time',payload.end_time)
@@ -717,7 +786,7 @@ $('newEventPanel').addEventListener('change',e=>{
 $('newEventPanel').addEventListener('input',e=>{
  if(e.target.id!=='nStatusSearch')return;
  const selected=$('nStatus').value,q=e.target.value.trim().toLocaleLowerCase();
- $('nStatus').innerHTML='<option value="">Сонгох</option>'+opts(statusNames.filter(x=>x.toLocaleLowerCase().includes(q)),selected);$('nStatus').value=selected;
+ const matched=statusNames.filter(x=>x.toLocaleLowerCase().includes(q));$('nStatus').innerHTML='<option value="">Төлөв сонгох</option>'+opts(matched,selected);$('nStatus').value=selected;$('nStatusCount').textContent=matched.length+' төлөв олдлоо';
 });
 $('newEventPanel').addEventListener('submit',async e=>{
  e.preventDefault();if(newEventBusy||newEventUncertain)return;
