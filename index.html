@@ -730,12 +730,13 @@ function showNewEvent(defaults={}){
    </div>
   </section>
   <section class="editor-section">
-   <div class="editor-section-head"><span class="editor-step">03</span><div><h3>Оператор ба хэмжүүр</h3><p>Мэдээлэл байхгүй бол хэмжүүрийг хоосон үлдээж болно.</p></div></div>
+   <div class="editor-section-head"><span class="editor-step">03</span><div><h3>Оператор ба хэмжүүр</h3><p>Сонгосон цагт хүчинтэй байсан оператор, мотоцаг, км автоматаар нөхөгдөнө. Шаардлагатай бол өөрчилж болно.</p></div></div>
    <div class="formrow editor-grid">
     <label class="editor-field--wide">Оператор (заавал биш)${editOperatorField('nOperator',id,defaults.operator||'')}<small id="nOperatorHint" class="field-help"></small></label>
     <label>SMU / мотоцаг<input id="nSmu" type="number" min="0" step="any"></label>
     <label>KM<input id="nKm" type="number" min="0" step="any"></label>
    </div>
+   <small id="nContextHint" class="field-help" role="status" aria-live="polite">Техник болон эхлэх цагийг сонгоход тухайн үеийн мэдээлэл автоматаар татагдана.</small>
   </section>
   <section class="editor-section">
    <div class="editor-section-head"><span class="editor-step">04</span><div><h3>Ажлын байршил</h3><p>Сонгосон эхлэх цагт хүчинтэй байсан байршил.</p></div></div>
@@ -747,9 +748,68 @@ function showNewEvent(defaults={}){
  $('newEventPanel').classList.remove('hidden');
  $('newEventPanel').scrollIntoView({behavior:'smooth',block:'start'});
  refreshNewOperator();
+ void refreshNewEventContext();
  refreshWorkLocationPreview('new',$('nEquipment').value,$('nStart').value);
 }
 function refreshNewOperator(){const input=$('nOperator');if(!input)return;input.required=false;$('nOperatorHint').textContent='Нэр эсвэл ажилтны кодоор хайж сонгоно. Хоосон үлдээж болно.';}
+let newEventContextToken=0;
+function setNewEventInheritedOperator(value){
+ const field=$('nOperator');if(!field)return;
+ const name=String(value||'').trim();
+ if(field.tagName==='SELECT'){
+  field.querySelectorAll('option[data-inherited-option]').forEach(option=>option.remove());
+  if(name&&!Array.from(field.options).some(option=>option.value===name)){
+   const option=document.createElement('option');
+   option.value=name;option.textContent=name+' · тухайн үеийн оператор';option.dataset.inheritedOption='true';
+   field.add(option,field.options[1]||null);
+  }
+  field.value=name;
+ }else field.value=name;
+}
+async function refreshNewEventContext(){
+ const token=++newEventContextToken,host=$('nContextHint');
+ const equipmentId=$('nEquipment')?.value||'',startValue=$('nStart')?.value||'';
+ if(!host)return;
+ setNewEventInheritedOperator('');
+ if($('nSmu'))$('nSmu').value='';
+ if($('nKm'))$('nKm').value='';
+ if(!equipmentId||!startValue){host.textContent='Техник болон эхлэх цагийг сонгоно уу.';return;}
+ let instant;
+ try{instant=historicalISO(startValue);}catch(error){host.textContent=error.message;return;}
+ host.textContent='Тухайн цагийн төлөв, оператор, хэмжүүрийг шалгаж байна…';
+ try{
+  const {data,error}=await sb.from('equipment_events')
+   .select('id,status,start_time,end_time,operator_name,smu,km,comment')
+   .eq('equipment_id',Number(equipmentId))
+   .lte('start_time',instant)
+   .or('end_time.is.null,end_time.gt.'+instant)
+   .order('start_time',{ascending:false})
+   .order('id',{ascending:false})
+   .limit(2);
+  if(error)throw error;
+  if(token!==newEventContextToken||!$('nContextHint'))return;
+  if((data||[]).length>1){
+   host.textContent='Энэ цагт олон төлөв давхцаж байна. Эхлээд цагийн зөрүүг засах шаардлагатай; мэдээллийг автоматаар хуулсангүй.';
+   return;
+  }
+  const source=data?.[0];
+  if(!source){
+   host.textContent='Энэ эхлэх цагт хүчинтэй төлөв олдсонгүй. Оператор, хэмжүүрийг шаардлагатай бол гараар оруулна.';
+   return;
+  }
+  setNewEventInheritedOperator(source.operator_name||'');
+  if($('nSmu'))$('nSmu').value=source.smu??'';
+  if($('nKm'))$('nKm').value=source.km??'';
+  const inherited=[];
+  if(source.operator_name)inherited.push('Оператор: '+source.operator_name);
+  if(source.smu!==null&&source.smu!==undefined)inherited.push('Мотоцаг: '+source.smu);
+  if(source.km!==null&&source.km!==undefined)inherited.push('КМ: '+source.km);
+  host.textContent='ID '+source.id+' · '+String(source.status||'').split('|')[0].trim()+' төлөвөөс автоматаар авлаа'+(inherited.length?' — '+inherited.join(' · '):'')+'. Хадгалахын өмнө утгыг өөрчилж болно.';
+ }catch(error){
+  if(token!==newEventContextToken||!$('nContextHint'))return;
+  host.textContent='Тухайн үеийн мэдээлэл татаж чадсангүй: '+(error?.message||String(error))+'. Сервер хадгалах үед давхар автоматаар өвлүүлнэ.';
+ }
+}
 async function getNewEventConflict(payload){
  const {data,error}=await sb.from('equipment_events').select('id,status,start_time,end_time')
  .eq('equipment_id',payload.equipment_id).lt('start_time',payload.end_time)
@@ -763,7 +823,10 @@ document.addEventListener('click',e=>{
 });
 $('newEventPanel').addEventListener('change',e=>{
  if(e.target.id==='nStatus')refreshNewOperator();
- if(e.target.id==='nEquipment'||e.target.id==='nStart')refreshWorkLocationPreview('new',$('nEquipment').value,$('nStart').value);
+ if(e.target.id==='nEquipment'||e.target.id==='nStart'){
+  void refreshNewEventContext();
+  refreshWorkLocationPreview('new',$('nEquipment').value,$('nStart').value);
+ }
 });
 $('newEventPanel').addEventListener('input',e=>{
  if(e.target.id!=='nStatusSearch')return;
